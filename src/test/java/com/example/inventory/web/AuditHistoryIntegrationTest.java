@@ -90,7 +90,10 @@ class AuditHistoryIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].snapshot.status").value("PENDING"))
                 .andExpect(jsonPath("$[1].snapshot.status").value("PAID"))
-                .andExpect(jsonPath("$[2].snapshot.status").value("SHIPPED"));
+                .andExpect(jsonPath("$[2].snapshot.status").value("SHIPPED"))
+                .andExpect(jsonPath("$[0].author").value("customer"))
+                .andExpect(jsonPath("$[1].author").value("customer"))
+                .andExpect(jsonPath("$[2].author").value("warehouse"));
     }
 
     @Test
@@ -137,6 +140,6 @@ class AuditHistoryIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].revisionType").value("ADD"))
                 .andExpect(jsonPath("$[1].revisionType").value("MOD"))
-                .andExpect(jsonPath("$[0].author").isNotEmpty());
+                .andExpect(jsonPath("$[0].author").value("admin"));
     }
 }

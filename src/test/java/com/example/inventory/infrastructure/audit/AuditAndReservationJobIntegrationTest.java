@@ -23,6 +23,7 @@ import com.example.inventory.domain.valueobjects.OrderItem;
 import com.example.inventory.domain.valueobjects.OrderStatus;
 import com.example.inventory.domain.valueobjects.SKU;
 import com.example.inventory.infrastructure.jobs.ReservationTimeoutJob;
+import com.example.inventory.infrastructure.persistence.jpa.AuditRevisionEntity;
 import com.example.inventory.infrastructure.persistence.jpa.OrderJpaEntity;
 import com.example.inventory.infrastructure.persistence.jpa.OrderJpaEntityRepository;
 
@@ -97,6 +98,19 @@ class AuditAndReservationJobIntegrationTest {
 
         Order reloaded = orderRepository.findById(saved.getId()).orElseThrow(AssertionError::new);
         assertEquals(OrderStatus.CANCELLED, reloaded.getStatus());
+        assertEquals("system", lastAuthorOf(saved.getId()));
+    }
+
+    private String lastAuthorOf(String orderId) {
+        EntityManager entityManager = entityManagerFactory.createEntityManager();
+        try {
+            Long internalId = orderJpaEntityRepository.findByExternalId(orderId).orElseThrow().getId();
+            List<Number> revisions = AuditReaderFactory.get(entityManager)
+                    .getRevisions(OrderJpaEntity.class, internalId);
+            return entityManager.find(AuditRevisionEntity.class, revisions.getLast().longValue()).getUserName();
+        } finally {
+            entityManager.close();
+        }
     }
 
     @Test
