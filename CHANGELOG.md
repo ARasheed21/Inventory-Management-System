@@ -47,6 +47,11 @@ All notable changes to this project will be documented in this file.
 ### Catalog
 - Product pages sort by name and then by id. Products with the same name were repeated or skipped between pages before.
 
+### Cart
+- `POST /cart/checkout` orders everything in the cart and empties it, or changes nothing. Two checkouts at once, or a second one after a lost reply, make one order.
+- Changing or removing a cart item that is gone returns 404, as the contract said. It was 400 before.
+- An order cannot mix currencies (400). Its total added them up as if they were the same before.
+
 ### Orders and login
 - Orders carry a delivery address and show their items, with the product name and price of the moment they were placed.
 - `POST /auth/logout` ends a login on the server. A refresh token works once, and using an old one again ends that login. The previous token is accepted for 30 more seconds, so a lost answer does not log anyone out.

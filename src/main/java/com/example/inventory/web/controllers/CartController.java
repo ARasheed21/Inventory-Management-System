@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,12 +17,19 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.example.inventory.application.handlers.CartHandler;
+import com.example.inventory.application.handlers.CheckOutCartCommandHandler;
+import com.example.inventory.web.dto.ApiError;
 import com.example.inventory.web.dto.CartItemRequest;
 import com.example.inventory.web.dto.CartResponse;
+import com.example.inventory.web.dto.CheckoutRequest;
+import com.example.inventory.web.dto.OrderResponse;
+import com.example.inventory.web.mapper.OrderMapper;
 
 @RestController
 @RequestMapping("/cart")
@@ -29,9 +37,14 @@ import com.example.inventory.web.dto.CartResponse;
 public class CartController {
 
     private final CartHandler cartHandler;
+    private final CheckOutCartCommandHandler checkOutCartCommandHandler;
+    private final OrderMapper orderMapper;
 
-    public CartController(CartHandler cartHandler) {
+    public CartController(CartHandler cartHandler, CheckOutCartCommandHandler checkOutCartCommandHandler,
+            OrderMapper orderMapper) {
         this.cartHandler = cartHandler;
+        this.checkOutCartCommandHandler = checkOutCartCommandHandler;
+        this.orderMapper = orderMapper;
     }
 
     @GetMapping
@@ -52,6 +65,21 @@ public class CartController {
             @Valid @RequestBody CartItemRequest request) {
         var item = cartHandler.addCartItem(principal.getName(), request.productId(), request.quantity());
         return ResponseEntity.ok(new CartResponse(item.id(), item.customerId(), item.productId(), item.quantity()));
+    }
+
+    @PostMapping("/checkout")
+    @Operation(summary = "Order the whole cart", description = "Creates a pending order from everything in the cart, reserves its units for 15 minutes and empties the cart, or changes nothing. Safe to send again after a lost reply: the cart is empty then, which returns 409 instead of a second order.")
+    @ApiResponse(responseCode = "201", description = "Order created and cart emptied")
+    @ApiResponse(responseCode = "400", description = "Invalid address, products in different currencies, or a product that no longer exists",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "The cart is empty, not enough stock is available, or the order kept colliding with other changes and can be sent again",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
+    public ResponseEntity<OrderResponse> checkOut(
+            @Parameter(hidden = true) Principal principal,
+            @Valid @RequestBody CheckoutRequest request) {
+        var order = checkOutCartCommandHandler
+                .handle(orderMapper.toCheckOutCartCommand(principal.getName(), request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(orderMapper.toWebResponse(order));
     }
 
     @PutMapping("/{itemId}")

@@ -62,6 +62,9 @@ public class Order {
     }
 
     public static Order create(String customerId, List<OrderItem> items, Address shippingAddress) {
+        if (items != null && items.stream().map(item -> item.unitPrice().currency()).distinct().count() > 1) {
+            throw new IllegalArgumentException("All items of an order must have the same currency");
+        }
         return new Order(UUID.randomUUID().toString(), customerId, items, shippingAddress);
     }
 
