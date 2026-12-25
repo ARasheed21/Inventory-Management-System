@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.example.inventory.TestOrders;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -50,10 +51,10 @@ class JpaPersistenceIntegrationTest {
 
     @Test
     void shouldPersistAndReloadOrderWithItems() {
-        Order order = Order.create(
+        Order order = TestOrders.create(
                 "order-123",
                 "customer-123",
-                List.of(new OrderItem("product-123", 2, Money.of("10.00", "USD"), SKU.of("SKU-1"))),
+                List.of(new OrderItem("product-123", "Product", 2, Money.of("10.00", "USD"), SKU.of("SKU-1"))),
                 Instant.parse("2026-01-01T10:00:00Z"));
 
         order.pay();
@@ -133,17 +134,17 @@ class JpaPersistenceIntegrationTest {
     }
 
     private static Order pendingOrder(String id) {
-        return Order.create(id, "customer-1",
-                List.of(new OrderItem("product-1", 1, Money.of("5.00", "USD"), SKU.of("SKU-1"))),
+        return TestOrders.create(id, "customer-1",
+                List.of(new OrderItem("product-1", "Product", 1, Money.of("5.00", "USD"), SKU.of("SKU-1"))),
                 Instant.parse("2026-01-02T10:00:00Z"));
     }
 
     @Test
     void shouldThrowOptimisticLockExceptionOnConcurrentUpdate() {
-        Order order = Order.create(
+        Order order = TestOrders.create(
                 "order-456",
                 "customer-456",
-                List.of(new OrderItem("product-456", 1, Money.of("5.00", "USD"), SKU.of("SKU-2"))),
+                List.of(new OrderItem("product-456", "Product", 1, Money.of("5.00", "USD"), SKU.of("SKU-2"))),
                 Instant.parse("2026-01-02T10:00:00Z"));
 
         EntityManager initialEntityManager = entityManagerFactory.createEntityManager();
@@ -156,7 +157,7 @@ class JpaPersistenceIntegrationTest {
                 "USD",
                 order.getCreatedAt(),
                 order.getUpdatedAt(),
-                order.getReservedUntil());
+                order.getReservedUntil(), new com.example.inventory.infrastructure.persistence.jpa.AddressJpaEmbeddable(TestOrders.ADDRESS));
         initialEntityManager.persist(persisted);
         initialEntityManager.flush();
         initialEntityManager.getTransaction().commit();

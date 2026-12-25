@@ -4,8 +4,13 @@ import org.springframework.stereotype.Component;
 
 import com.example.inventory.application.commands.PlaceOrderCommand;
 import com.example.inventory.application.dto.CreateOrderItemRequest;
+import com.example.inventory.application.dto.OrderPage;
+import com.example.inventory.domain.valueobjects.Address;
 import com.example.inventory.web.dto.CreateOrderRequest;
+import com.example.inventory.web.dto.OrderItemResponse;
+import com.example.inventory.web.dto.OrderListResponse;
 import com.example.inventory.web.dto.OrderResponse;
+import com.example.inventory.web.dto.ShippingAddress;
 
 @Component
 public class OrderMapper {
@@ -15,7 +20,8 @@ public class OrderMapper {
                 request.customerId(),
                 request.items().stream()
                         .map(item -> new CreateOrderItemRequest(item.productId(), item.quantity()))
-                        .toList()));
+                        .toList(),
+                toAddress(request.shippingAddress())));
     }
 
     public OrderResponse toWebResponse(com.example.inventory.application.dto.OrderResponse response) {
@@ -27,7 +33,27 @@ public class OrderMapper {
                 response.currency(),
                 response.createdAt(),
                 response.reservedUntil(),
-                reservationSecondsRemaining(response.status(), response.reservedUntil()));
+                reservationSecondsRemaining(response.status(), response.reservedUntil()),
+                toWebAddress(response.shippingAddress()),
+                response.items().stream()
+                        .map(item -> new OrderItemResponse(item.productId(), item.productName(), item.sku().value(),
+                                item.quantity(), item.unitPrice().amount()))
+                        .toList());
+    }
+
+    public OrderListResponse toWebPage(OrderPage page) {
+        return new OrderListResponse(page.content().stream().map(this::toWebResponse).toList(), page.total(),
+                page.page(), page.size());
+    }
+
+    private static Address toAddress(ShippingAddress address) {
+        return new Address(address.street(), address.city(), address.state(), address.postalCode(),
+                address.country());
+    }
+
+    private static ShippingAddress toWebAddress(Address address) {
+        return new ShippingAddress(address.street(), address.city(), address.state(), address.postalCode(),
+                address.country());
     }
 
     private long reservationSecondsRemaining(String status, java.time.Instant reservedUntil) {

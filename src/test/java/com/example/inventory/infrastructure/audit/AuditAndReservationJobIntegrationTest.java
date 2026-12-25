@@ -3,6 +3,7 @@ package com.example.inventory.infrastructure.audit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.example.inventory.TestOrders;
 import java.time.Instant;
 import java.util.List;
 
@@ -45,10 +46,10 @@ class AuditAndReservationJobIntegrationTest {
 
     @Test
     void shouldWriteAuditRevisionWhenOrderIsUpdated() {
-        Order order = Order.create(
+        Order order = TestOrders.create(
                 "order-audit",
                 "customer-audit",
-                List.of(new OrderItem("product-audit", 1, Money.of("10.00", "USD"), SKU.of("SKU-A"))),
+                List.of(new OrderItem("product-audit", "Product", 1, Money.of("10.00", "USD"), SKU.of("SKU-A"))),
                 Instant.parse("2026-02-01T10:00:00Z"));
 
         Order saved = orderRepository.save(order);
@@ -86,10 +87,10 @@ class AuditAndReservationJobIntegrationTest {
 
     @Test
     void shouldCancelExpiredPendingOrder() {
-        Order expiredOrder = Order.create(
+        Order expiredOrder = TestOrders.create(
                 "order-expired",
                 "customer-expired",
-                List.of(new OrderItem("product-expired", 1, Money.of("15.00", "USD"), SKU.of("SKU-E"))),
+                List.of(new OrderItem("product-expired", "Product", 1, Money.of("15.00", "USD"), SKU.of("SKU-E"))),
                 Instant.now().minusSeconds(20 * 60));
 
         Order saved = orderRepository.save(expiredOrder);
@@ -115,10 +116,10 @@ class AuditAndReservationJobIntegrationTest {
 
     @Test
     void shouldLeaveNonExpiredPendingOrderPending() {
-        Order activeOrder = Order.create(
+        Order activeOrder = TestOrders.create(
                 "order-active",
                 "customer-active",
-                List.of(new OrderItem("product-active", 1, Money.of("25.00", "USD"), SKU.of("SKU-ACTIVE"))),
+                List.of(new OrderItem("product-active", "Product", 1, Money.of("25.00", "USD"), SKU.of("SKU-ACTIVE"))),
                 Instant.now().minusSeconds(5 * 60));
 
         Order saved = orderRepository.save(activeOrder);

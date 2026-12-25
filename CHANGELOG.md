@@ -44,6 +44,13 @@ All notable changes to this project will be documented in this file.
 - `PAID` and `CANCELLED` are pushed to `/topic/orders/{id}`. All order messages are sent after the change is saved.
 - Existing databases are upgraded at startup (see Build and database).
 
+### Orders and login
+- Orders carry a delivery address and show their items, with the product name and price of the moment they were placed.
+- `POST /auth/logout` ends a login on the server. A refresh token works once, and using an old one again ends that login. The previous token is accepted for 30 more seconds, so a lost answer does not log anyone out.
+- Order lists are filtered, sorted and paged by the database.
+- An error while refreshing that has nothing to do with the token returns 500 instead of 401.
+- Register, login, refresh and logout ignore the `Authorization` header, so an expired access token no longer blocks them.
+
 ### Build and database
 - Flyway creates and upgrades the database at startup, on every profile. It takes over databases that Hibernate made and replaces the manual stock script. The `dev` profile no longer lets Hibernate change tables.
 - GitHub Actions runs all tests on PostgreSQL 16 for every push and pull request, and fails when the committed API contract is out of date.
@@ -53,6 +60,10 @@ All notable changes to this project will be documented in this file.
 - Removed the unused `Customer`, `CustomerJpaEntity`, `OrderAggregate` and `OrderDomainService`. An existing empty `customers` table is left alone.
 
 ### Breaking for clients
+- `POST /orders` needs `shippingAddress` with `street`, `city` and a two-letter `country`.
+- `GET /orders` and `GET /fulfillment/orders` return `{content, total, page, size}` instead of a list, 20 orders by default. An unknown `status` is 400.
+- `GET /fulfillment/orders` leaves out DELIVERED orders unless `status=DELIVERED` is sent.
+- Refresh tokens work once: store the new one after every refresh. Tokens from before are refused, so everybody logs in again once.
 - Ordering more than is available returns 409 instead of 400.
 - `GET /orders/{id}`, `GET /orders/status/{id}` and `POST /orders/{id}/cancel` return 404 instead of 400 for an order that does not exist.
 - `/topic/orders/{id}` was open to anyone. It now needs the owner's or a staff member's access token.

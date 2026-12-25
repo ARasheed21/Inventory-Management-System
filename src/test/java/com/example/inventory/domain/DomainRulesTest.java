@@ -30,7 +30,7 @@ class DomainRulesTest {
     private static final Money PRICE = Money.of("10.00", "USD");
     private static final SKU SOME_SKU = SKU.of("SKU-1");
     private static final Address HOME = new Address("Main Street 1", "Springfield", null, null, "US");
-    private static final List<OrderItem> ITEMS = List.of(new OrderItem("p-1", 1, PRICE, SOME_SKU));
+    private static final List<OrderItem> ITEMS = List.of(new OrderItem("p-1", "Product", 1, PRICE, SOME_SKU));
     private static final Instant NOW = Instant.parse("2026-01-01T10:00:00Z");
 
     static Stream<Arguments> invalidValues() {
@@ -43,10 +43,11 @@ class DomainRulesTest {
                 refused("Street is required", () -> new Address("", "Springfield", null, null, "US")),
                 refused("City is required", () -> new Address("Main Street 1", null, null, null, "US")),
                 refused("Country is required", () -> new Address("Main Street 1", "Springfield", null, null, " ")),
-                refused("Product id is required", () -> new OrderItem(" ", 1, PRICE, SOME_SKU)),
-                refused("Quantity must be positive", () -> new OrderItem("p-1", 0, PRICE, SOME_SKU)),
-                refused("Unit price is required", () -> new OrderItem("p-1", 1, null, SOME_SKU)),
-                refused("SKU is required", () -> new OrderItem("p-1", 1, PRICE, null)),
+                refused("Product id is required", () -> new OrderItem(" ", "Product", 1, PRICE, SOME_SKU)),
+                refused("Product name is required", () -> new OrderItem("p-1", " ", 1, PRICE, SOME_SKU)),
+                refused("Quantity must be positive", () -> new OrderItem("p-1", "Product", 0, PRICE, SOME_SKU)),
+                refused("Unit price is required", () -> new OrderItem("p-1", "Product", 1, null, SOME_SKU)),
+                refused("SKU is required", () -> new OrderItem("p-1", "Product", 1, PRICE, null)),
                 refused("Cart item id is required", () -> new CartItem(null, "c-1", "p-1", 1)),
                 refused("Customer id is required", () -> new CartItem("i-1", "", "p-1", 1)),
                 refused("Product id is required", () -> new CartItem("i-1", "c-1", null, 1)),

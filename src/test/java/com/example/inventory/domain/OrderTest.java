@@ -1,5 +1,6 @@
 package com.example.inventory.domain;
 
+import com.example.inventory.TestOrders;
 import org.junit.jupiter.api.Test;
 
 import com.example.inventory.domain.entities.Order;
@@ -23,10 +24,10 @@ class OrderTest {
     @Test
     void shouldCreatePendingOrderWithReservationWindow() {
         Instant createdAt = Instant.parse("2026-01-01T10:00:00Z");
-        Order order = Order.create(
+        Order order = TestOrders.create(
                 "order-1",
                 "customer-1",
-                List.of(new OrderItem("product-1", 2, Money.of("10.00", "USD"), SKU.of("SKU-1"))),
+                List.of(new OrderItem("product-1", "Product", 2, Money.of("10.00", "USD"), SKU.of("SKU-1"))),
                 createdAt);
 
         assertEquals(OrderStatus.PENDING, order.getStatus());
@@ -108,10 +109,10 @@ class OrderTest {
     }
 
     private Order createDefaultOrder() {
-        return Order.create(
+        return TestOrders.create(
                 "order-2",
                 "customer-2",
-                List.of(new OrderItem("product-2", 1, Money.of("5.00", "USD"), SKU.of("SKU-2"))),
+                List.of(new OrderItem("product-2", "Product", 1, Money.of("5.00", "USD"), SKU.of("SKU-2"))),
                 Instant.parse("2026-01-01T10:00:00Z"));
     }
 }

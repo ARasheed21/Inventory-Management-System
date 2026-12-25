@@ -70,6 +70,16 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void ordersFromBeforeGetAnUnknownAddressAndProductName() {
+        settings().load().migrate();
+
+        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM " + table("orders") + " o JOIN "
+                + table("order_items") + " i ON i.order_id = o.id WHERE o.shipping_street = 'Unknown'"
+                + " AND o.shipping_city = 'Unknown' AND o.shipping_country = 'ZZ' AND i.product_name = 'Unknown'",
+                Integer.class));
+    }
+
+    @Test
     void correctsACountThatWasNeverFilled() {
         jdbc.execute("ALTER TABLE " + table("products") + " ADD COLUMN quantity_reserved INTEGER DEFAULT 0 NOT NULL");
         jdbc.execute("ALTER TABLE " + table("products_aud") + " ADD COLUMN quantity_reserved INTEGER");
@@ -81,7 +91,7 @@ class DatabaseMigrationTest {
 
     @Test
     void theUpgradedDatabaseFitsTheEntities() {
-        assertThatThrownBy(this::validateWithHibernate).hasStackTraceContaining("missing column [quantity_reserved]");
+        assertThatThrownBy(this::validateWithHibernate).hasStackTraceContaining("Schema-validation: missing");
 
         settings().load().migrate();
 

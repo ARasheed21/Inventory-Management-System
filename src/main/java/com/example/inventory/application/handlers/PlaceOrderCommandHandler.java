@@ -10,12 +10,10 @@ import com.example.inventory.domain.entities.Order;
 import com.example.inventory.domain.entities.Product;
 import com.example.inventory.domain.repositories.OrderRepository;
 import com.example.inventory.domain.repositories.ProductRepository;
-import com.example.inventory.domain.valueobjects.Address;
 import com.example.inventory.domain.valueobjects.OrderItem;
 import com.example.inventory.domain.valueobjects.SKU;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -45,21 +43,17 @@ public class PlaceOrderCommandHandler {
     private OrderResponse place(CreateOrderRequest request) {
         Map<String, Product> products = lockProducts(request);
         List<OrderItem> items = new ArrayList<>();
-        BigDecimal total = BigDecimal.ZERO;
         for (CreateOrderItemRequest itemRequest : request.items()) {
             Product product = products.get(itemRequest.productId());
-            items.add(new OrderItem(product.getId(), itemRequest.quantity(), product.getPrice(),
+            items.add(new OrderItem(product.getId(), product.getName(), itemRequest.quantity(), product.getPrice(),
                     SKU.of(product.getId())));
-            total = total.add(product.getPrice().amount().multiply(BigDecimal.valueOf(itemRequest.quantity())));
         }
 
-        Order order = Order.create(request.customerId(), items,
-                new Address("Default Street", "Default City", "Default State", "00000", "US"));
+        Order order = Order.create(request.customerId(), items, request.shippingAddress());
         OrderStock.reserve(productRepository, order);
         orderRepository.save(order);
         eventPublisher.publishEventsOf(order);
-        return new OrderResponse(order.getId(), order.getCustomerId(), order.getStatus().name(), total, "USD",
-                order.getCreatedAt(), order.getReservedUntil());
+        return OrderResponse.of(order);
     }
 
     /** In id order, like every other change to stock. */

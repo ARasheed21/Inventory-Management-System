@@ -2,6 +2,7 @@ package com.example.inventory.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.example.inventory.TestOrders;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -48,7 +49,7 @@ class OrderLifecycleE2ETest {
     @Sql(scripts = "/order-lifecycle-test-data.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
     void shouldCompleteFullOrderLifecycleThroughHandlers() {
         OrderResponse created = placeOrderCommandHandler.handle(new PlaceOrderCommand(
-                new CreateOrderRequest("customer-lifecycle", List.of(new CreateOrderItemRequest("SKU-001", 2)))));
+                new CreateOrderRequest("customer-lifecycle", List.of(new CreateOrderItemRequest("SKU-001", 2)), TestOrders.ADDRESS)));
 
         OrderResponse paid = processPaymentCommandHandler.handle(
                 new ProcessPaymentCommand(created.id(), new Requester("customer-lifecycle", false)));

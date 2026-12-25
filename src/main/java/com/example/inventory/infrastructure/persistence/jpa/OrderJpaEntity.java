@@ -5,6 +5,7 @@ import java.time.Instant;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -51,6 +52,9 @@ public class OrderJpaEntity {
     @Column(name = "reserved_until", nullable = false)
     private Instant reservedUntil;
 
+    @Embedded
+    private AddressJpaEmbeddable shippingAddress;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
@@ -62,7 +66,8 @@ public class OrderJpaEntity {
     }
 
     public OrderJpaEntity(String externalId, String customerId, String status, BigDecimal totalAmount, String currency,
-            Instant createdAt, Instant updatedAt, Instant reservedUntil) {
+            Instant createdAt, Instant updatedAt, Instant reservedUntil,
+            AddressJpaEmbeddable shippingAddress) {
         this.externalId = externalId;
         this.customerId = customerId;
         this.status = status;
@@ -71,6 +76,11 @@ public class OrderJpaEntity {
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.reservedUntil = reservedUntil;
+        this.shippingAddress = shippingAddress;
+    }
+
+    public AddressJpaEmbeddable getShippingAddress() {
+        return shippingAddress;
     }
 
     public Long getId() {

@@ -2,6 +2,7 @@ package com.example.inventory.web.dto;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -22,5 +23,9 @@ public record OrderResponse(
         @Schema(description = "Reservation expiry timestamp") Instant reservedUntil,
 
         @Schema(description = "Server-computed seconds left before the reservation expires (0 when not pending)")
-        long reservationSecondsRemaining) {
+        long reservationSecondsRemaining,
+
+        @Schema(description = "Where the order is delivered") ShippingAddress shippingAddress,
+
+        @Schema(description = "What was ordered") List<OrderItemResponse> items) {
 }

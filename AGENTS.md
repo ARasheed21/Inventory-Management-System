@@ -9,7 +9,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 
 - Spring Boot 3.5 / Java 21 modular monolith: `domain` → `application` → `infrastructure` → `web`
 - PostgreSQL (runtime, and tests on GitHub) / H2 (local tests); Flyway migrations; JWT auth; STOMP WebSocket; OpenAPI via springdoc
-- Current state: all 10 PRD gaps resolved, 263 green tests. Do not regress these.
+- Current state: all 10 PRD gaps resolved, 302 green tests. Do not regress these.
 - PRD user stories are the source of truth (`docs/prd.md`); compliance status in
   `docs/prd-compliance-gap-report.md`
 
@@ -85,7 +85,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
   order take a `Requester`, and missing and foreign orders give the same 404.
 - New WebSocket destinations must be allowed in `StompJwtChannelInterceptor`; the default is refusal.
 - Password policy and login rate limiting exist — do not weaken them; extend them for new
-  credential surfaces.
+  credential surfaces. Tokens are issued through `LoginSessions` only.
 - Never allow the default `jwt.secret` or demo accounts outside `DevelopmentProfiles`; `JwtSecretGuard`
   fails startup by design.
 
@@ -93,6 +93,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 
 - Seeded accounts (from `DevelopmentAccountSeeder`, only under `dev`/`local`/`test`): `admin/admin`, `warehouse/warehouse`,
   `customer/customer`. Helper: `TestAuthHelper.obtainAccessToken(...)`.
+- Orders in tests: `TestOrders.create` or `TestOrders.ADDRESS_JSON` when the address does not matter.
 - SQL fixtures live in `src/test/resources/*-test-data.sql` using the DELETE+INSERT pattern;
   create a new fixture per feature, do not mutate shared ones mid-suite.
 - SQL in fixtures must run on H2 and PostgreSQL: `CURRENT_TIMESTAMP - INTERVAL '5' MINUTE`, not `DATEADD`.

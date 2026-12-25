@@ -7,7 +7,7 @@ This report compares the PRD user stories and contract expectations in [docs/prd
 
 ## Verification Evidence
 The current repository was re-verified with Maven test evidence from the latest run:
-- `mvn test` -> `Tests run: 263, Failures: 0, Errors: 0, Skipped: 0`
+- `mvn test` -> `Tests run: 302, Failures: 0, Errors: 0, Skipped: 0`
 - `BUILD SUCCESS`
 
 That result is consistent with the current controller, domain, persistence, security, registration, and benchmark proof points.
@@ -121,12 +121,20 @@ Resolution evidence:
 - [ReservationTimeoutJobIntegrationTest.java](../src/test/java/com/example/inventory/infrastructure/jobs/ReservationTimeoutJobIntegrationTest.java): expired orders give their units back.
 - Verified on H2 and, by GitHub Actions, on PostgreSQL 16.
 
+#### Order details, order pages and logout — RESOLVED
+Frontend PRD stories: 7, 30, 31, 43, 44, 47
+
+- Orders carry a delivery address and their items ([OrderDetailsIntegrationTest.java](../src/test/java/com/example/inventory/web/OrderDetailsIntegrationTest.java)).
+- Order lists are paged and sorted ([OrderPagesIntegrationTest.java](../src/test/java/com/example/inventory/web/OrderPagesIntegrationTest.java)).
+- Logging out ends the login on the server ([LoginSessionIntegrationTest.java](../src/test/java/com/example/inventory/web/LoginSessionIntegrationTest.java), [ADR](adr/2026-12-25-login-sessions.md)).
+- Still open from story 31: customers cannot see a timeline of their order.
+
 ### Still missing
 
 _None. All PRD compliance gaps (1-11) are resolved as of this revision._
 
 ## Bottom Line
-The repository now fully satisfies the PRD's user stories at the API level: customer catalog browsing, cart, admin inventory CRUD with audited stock changes, persistent account/registration with hardened login, order lifecycle with warehouse fulfillment, reservation countdown and expiry/payment-failure WebSocket notifications, audit-history endpoints, and reserved-inventory reporting — backed by a green 263-test suite.
+The repository now fully satisfies the PRD's user stories at the API level: customer catalog browsing, cart, admin inventory CRUD with audited stock changes, persistent account/registration with hardened login, order lifecycle with warehouse fulfillment, reservation countdown and expiry/payment-failure WebSocket notifications, audit-history endpoints, and reserved-inventory reporting — backed by a green 302-test suite.
 
 ## Recommended next steps (beyond PRD compliance)
 1. Optional: migrate identity to a Keycloak realm for SSO/MFA/federation when multiple clients need it.

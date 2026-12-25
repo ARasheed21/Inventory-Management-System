@@ -29,6 +29,9 @@ public class OrderItemJpaEntity {
     @Column(name = "product_id", nullable = false)
     private String productId;
 
+    @Column(name = "product_name", nullable = false)
+    private String productName;
+
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 
@@ -41,10 +44,11 @@ public class OrderItemJpaEntity {
     protected OrderItemJpaEntity() {
     }
 
-    public OrderItemJpaEntity(OrderJpaEntity order, String productId, Integer quantity, BigDecimal unitPrice,
-            String sku) {
+    public OrderItemJpaEntity(OrderJpaEntity order, String productId, String productName, Integer quantity,
+            BigDecimal unitPrice, String sku) {
         this.order = order;
         this.productId = productId;
+        this.productName = productName;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
         this.sku = sku;
@@ -64,6 +68,10 @@ public class OrderItemJpaEntity {
 
     public String getProductId() {
         return productId;
+    }
+
+    public String getProductName() {
+        return productName;
     }
 
     public Integer getQuantity() {

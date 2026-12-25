@@ -37,6 +37,7 @@ class OrderControllerIntegrationTest {
         .content("""
             {
               "customerId": "customer-001",
+              "shippingAddress": {"street": "Tahrir 1", "city": "Cairo", "country": "EG"},
               "items": [
                 {
                   "productId": "SKU-001",
@@ -76,6 +77,7 @@ class OrderControllerIntegrationTest {
         .content("""
             {
               "customerId": "customer-001",
+              "shippingAddress": {"street": "Tahrir 1", "city": "Cairo", "country": "EG"},
               "items": [
                 {
                   "productId": "SKU-001",
@@ -126,6 +128,7 @@ class OrderControllerIntegrationTest {
         .content("""
             {
               "customerId": "customer-001",
+              "shippingAddress": {"street": "Tahrir 1", "city": "Cairo", "country": "EG"},
               "items": [
                 {
                   "productId": "SKU-001",
@@ -155,6 +158,6 @@ class OrderControllerIntegrationTest {
         .param("customerId", "customer")
         .header("Authorization", "Bearer " + warehouseToken))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(0));
+        .andExpect(jsonPath("$.total").value(0));
   }
 }

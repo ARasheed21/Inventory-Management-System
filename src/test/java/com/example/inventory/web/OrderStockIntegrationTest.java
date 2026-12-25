@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.inventory.TestOrders;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -106,7 +107,7 @@ class OrderStockIntegrationTest {
         return mockMvc.perform(post("/api/orders")
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"customerId\":\"ignored\",\"items\":[" + String.join(",", lines) + "]}"));
+                .content("{" + TestOrders.ADDRESS_JSON + ",\"customerId\":\"ignored\",\"items\":[" + String.join(",", lines) + "]}"));
     }
 
     private static String line(String productId, int quantity) {
