@@ -39,6 +39,8 @@ public class ProductMapper {
                 response.price(),
                 response.currency(),
                 response.quantityInStock(),
-                response.category());
+                response.quantityAvailable(),
+                response.category(),
+                response.version());
     }
 }

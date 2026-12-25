@@ -27,9 +27,7 @@ public class UpdateProductCommandHandler {
                 Money.of(request.price(), request.currency()), request.quantityInStock(), existing.getVersion(),
                 request.category() != null ? request.category() : existing.getCategory());
         Product saved = productRepository.save(updated);
-        return new ProductResponse(saved.getId(), saved.getName(), saved.getDescription(),
-                saved.getPrice().amount().toPlainString(), saved.getPrice().currency(), saved.getQuantityInStock(),
-                saved.getCategory());
+        return ProductResponse.from(saved);
     }
 
     private void validateRequest(UpdateProductRequest request) {

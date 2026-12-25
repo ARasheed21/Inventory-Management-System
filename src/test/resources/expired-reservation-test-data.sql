@@ -1,8 +1,8 @@
 DELETE FROM order_items;
 DELETE FROM orders;
 DELETE FROM products;
-INSERT INTO products (external_id, name, description, price, currency, quantity_in_stock, version)
-VALUES ('SKU-001', 'Widget', 'Test product', 12.50, 'USD', 25, 0);
+INSERT INTO products (external_id, name, description, price, currency, quantity_in_stock, quantity_reserved, version)
+VALUES ('SKU-001', 'Widget', 'Test product', 12.50, 'USD', 25, 1, 0);
 INSERT INTO orders (external_id, customer_id, status, total_amount, currency, created_at, updated_at, reserved_until, version)
 VALUES ('ord-expired-1', 'customer', 'PENDING', 12.50, 'USD',
     DATEADD('MINUTE', -245, CURRENT_TIMESTAMP),

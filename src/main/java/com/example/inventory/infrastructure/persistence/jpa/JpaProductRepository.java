@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -66,19 +67,23 @@ public class JpaProductRepository implements ProductRepository {
     @Override
     @Transactional
     public Product save(Product product) {
-        ProductJpaEntity entity = productJpaEntityRepository.findByExternalId(product.getId())
-                .orElseGet(() -> productJpaMapper.toEntity(product));
+        ProductJpaEntity entity = productJpaEntityRepository.findByExternalId(product.getId()).orElse(null);
+        if (entity == null) {
+            return productJpaMapper.toDomain(
+                    productJpaEntityRepository.saveAndFlush(productJpaMapper.toEntity(product)));
+        }
+        if (entity.getVersion() != product.getVersion()) {
+            throw new ObjectOptimisticLockingFailureException(ProductJpaEntity.class, product.getId());
+        }
 
-        entity.setExternalId(product.getId());
         entity.setName(product.getName());
         entity.setDescription(product.getDescription());
         entity.setPrice(product.getPrice().amount());
         entity.setCurrency(product.getPrice().currency());
         entity.setQuantityInStock(product.getQuantityInStock());
-        entity.setVersion(product.getVersion());
+        entity.setQuantityReserved(product.getQuantityReserved());
         entity.setCategory(product.getCategory());
 
-        ProductJpaEntity savedEntity = productJpaEntityRepository.save(entity);
-        return productJpaMapper.toDomain(savedEntity);
+        return productJpaMapper.toDomain(productJpaEntityRepository.saveAndFlush(entity));
     }
 }

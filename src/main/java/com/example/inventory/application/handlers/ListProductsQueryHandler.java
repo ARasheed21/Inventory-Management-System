@@ -21,9 +21,7 @@ public class ListProductsQueryHandler {
         ProductRepository.SearchResult result = productRepository.search(query.searchTerm(), query.category(),
                 query.page(), query.size());
         List<ProductResponse> content = result.products().stream()
-                .map(product -> new ProductResponse(product.getId(), product.getName(), product.getDescription(),
-                        product.getPrice().amount().toPlainString(), product.getPrice().currency(),
-                        product.getQuantityInStock(), product.getCategory()))
+                .map(ProductResponse::from)
                 .toList();
         return new ProductPage(content, result.total(), result.page(), result.size());
     }

@@ -18,9 +18,7 @@ public class GetProductQueryHandler {
 
     public ProductResponse handle(GetProductQuery query) {
         return productRepository.findById(query.productId())
-                .map(product -> new ProductResponse(product.getId(), product.getName(), product.getDescription(),
-                        product.getPrice().amount().toPlainString(), product.getPrice().currency(),
-                        product.getQuantityInStock(), product.getCategory()))
+                .map(ProductResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + query.productId()));
     }
 }

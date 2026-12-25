@@ -7,6 +7,7 @@ import java.util.Optional;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,21 +31,17 @@ public class JpaOrderRepository implements OrderRepository {
     @Transactional
     public Order save(Order order) {
         OrderJpaEntity entity = orderJpaEntityRepository.findByExternalId(order.getId()).orElse(null);
-        OrderJpaEntity mappedEntity = orderJpaMapper.toEntity(order);
-
         if (entity == null) {
-            OrderJpaEntity persisted = orderJpaEntityRepository.saveAndFlush(mappedEntity);
-            return orderJpaMapper.toDomain(persisted);
+            return orderJpaMapper.toDomain(
+                    orderJpaEntityRepository.saveAndFlush(orderJpaMapper.toEntity(order)));
+        }
+        if (entity.getVersion() != order.getVersion()) {
+            throw new ObjectOptimisticLockingFailureException(OrderJpaEntity.class, order.getId());
         }
 
-        entity.setStatus(mappedEntity.getStatus());
-        entity.setUpdatedAt(mappedEntity.getUpdatedAt());
-        entity.setItems(mappedEntity.getItems());
-        entity.setReservedUntil(mappedEntity.getReservedUntil());
-        entity.setTotalAmount(mappedEntity.getTotalAmount());
-        entity.setCurrency(mappedEntity.getCurrency());
-        entity.setCustomerId(mappedEntity.getCustomerId());
-        entity.setCreatedAt(mappedEntity.getCreatedAt());
+        // Everything else about an order is fixed when it is placed
+        entity.setStatus(order.getStatus().name());
+        entity.setUpdatedAt(order.getUpdatedAt());
         return orderJpaMapper.toDomain(orderJpaEntityRepository.saveAndFlush(entity));
     }
 

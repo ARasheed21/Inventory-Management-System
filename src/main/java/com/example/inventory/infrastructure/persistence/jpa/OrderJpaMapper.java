@@ -33,21 +33,10 @@ public class OrderJpaMapper {
                         Money.of(item.getUnitPrice().toPlainString(), "USD"), SKU.of(item.getSku())))
                 .toList();
 
-        Order order = new Order(entity.getExternalId(), entity.getCustomerId(), items,
-                new Address("Default Street", "Default City", "Default State", "00000", "US"), entity.getCreatedAt());
-        if (OrderStatus.valueOf(entity.getStatus()) == OrderStatus.PAID) {
-            order.pay();
-        } else if (OrderStatus.valueOf(entity.getStatus()) == OrderStatus.SHIPPED) {
-            order.pay();
-            order.ship();
-        } else if (OrderStatus.valueOf(entity.getStatus()) == OrderStatus.DELIVERED) {
-            order.pay();
-            order.ship();
-            order.deliver();
-        } else if (OrderStatus.valueOf(entity.getStatus()) == OrderStatus.CANCELLED) {
-            order.cancel();
-        }
-        return order;
+        return Order.restore(entity.getExternalId(), entity.getCustomerId(), items,
+                new Address("Default Street", "Default City", "Default State", "00000", "US"),
+                OrderStatus.valueOf(entity.getStatus()), entity.getCreatedAt(), entity.getUpdatedAt(),
+                entity.getReservedUntil(), entity.getVersion());
     }
 
     private BigDecimal calculateTotalAmount(Order order) {
