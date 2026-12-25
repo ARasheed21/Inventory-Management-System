@@ -107,6 +107,7 @@ class OrderDetailsIntegrationTest {
     @CsvSource({ "street", "city", "state", "postalCode" })
     void anAddressThatDoesNotFitTheDatabaseIsRefused(String field) throws Exception {
         assertRefused(field, "x".repeat(256));
+        assertRefused(field, "Cairo\u0000");
     }
 
     private void assertRefused(String field, String value) throws Exception {

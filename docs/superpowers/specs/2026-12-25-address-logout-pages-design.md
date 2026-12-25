@@ -86,5 +86,7 @@ before the app is updated:
 
 ## Known limits
 
+- The fulfillment queue skips finished orders in the index. With a million orders that takes about 0.1 seconds, and an
+  index for PostgreSQL only would then be the next step.
 - After logout an access token works until it expires, at most 15 minutes. An open WebSocket stays open until the app
   closes it.

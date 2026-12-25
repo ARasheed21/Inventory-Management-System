@@ -41,7 +41,8 @@ import jakarta.persistence.EntityManagerFactory;
 @Sql("/order-stock-test-data.sql")
 class OrderPagesIntegrationTest {
 
-    private static final Instant NOON = Instant.parse("2026-01-01T12:00:00Z");
+    /** Not in the past, or the timeout job would cancel the pending orders. */
+    private static final Instant START = Instant.now();
 
     @Autowired
     private MockMvc mockMvc;
@@ -146,7 +147,7 @@ class OrderPagesIntegrationTest {
 
     private void store(String id, String customer, int minute, String status) {
         Order order = TestOrders.create(id, customer, List.of(item("LAMP"), item("DESK")),
-                NOON.plusSeconds(minute * 60L));
+                START.plusSeconds(minute * 60L));
         if (!status.equals("PENDING")) {
             order.pay();
         }

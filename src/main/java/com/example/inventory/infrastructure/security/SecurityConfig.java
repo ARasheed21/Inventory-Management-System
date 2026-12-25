@@ -2,6 +2,7 @@ package com.example.inventory.infrastructure.security;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -32,6 +33,11 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -77,12 +83,27 @@ public class SecurityConfig {
                                                 .hasRole("ADMIN")
                                                 .anyRequest()
                                                 .authenticated())
-                                .oauth2ResourceServer(oauth2 -> oauth2.jwt(
+                                .oauth2ResourceServer(oauth2 -> oauth2
+                                                .bearerTokenResolver(bearerTokenResolver())
+                                                .jwt(
                                                 jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
                                                 .authenticationEntryPoint(this::writeAuthError)
                                                 .accessDeniedHandler(this::writeAuthError));
 
                 return http.build();
+        }
+
+        /**
+         * Apps send their access token with every request. Once it expired, it must not stop them from getting a new
+         * one or logging out.
+         */
+        private static BearerTokenResolver bearerTokenResolver() {
+                RequestMatcher needNoAccessToken = new OrRequestMatcher(
+                                Stream.of("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout")
+                                                .<RequestMatcher>map(PathPatternRequestMatcher.withDefaults()::matcher)
+                                                .toList());
+                BearerTokenResolver header = new DefaultBearerTokenResolver();
+                return request -> needNoAccessToken.matches(request) ? null : header.resolve(request);
         }
 
         private void writeAuthError(jakarta.servlet.http.HttpServletRequest request,

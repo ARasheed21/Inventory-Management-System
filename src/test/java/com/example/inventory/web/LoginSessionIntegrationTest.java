@@ -15,6 +15,8 @@ import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -86,6 +88,15 @@ class LoginSessionIntegrationTest {
         logout("not-a-token");
 
         refresh(phone).andExpect(status().isOk());
+    }
+
+    /** Apps add their access token to every request, and it has often expired by now. */
+    @ParameterizedTest
+    @CsvSource({ "refresh, 200", "logout, 204" })
+    void anExpiredAccessTokenDoesNotGetInTheWay(String action, int expected) throws Exception {
+        mockMvc.perform(post("/api/auth/" + action).header("Authorization", "Bearer expired")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"refreshToken\":\"" + registered + "\"}"))
+                .andExpect(status().is(expected));
     }
 
     @Test

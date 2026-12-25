@@ -49,6 +49,7 @@ All notable changes to this project will be documented in this file.
 - `POST /auth/logout` ends a login on the server. A refresh token works once, and using an old one again ends that login. The previous token is accepted for 30 more seconds, so a lost answer does not log anyone out.
 - Order lists are filtered, sorted and paged by the database.
 - An error while refreshing that has nothing to do with the token returns 500 instead of 401.
+- Register, login, refresh and logout ignore the `Authorization` header, so an expired access token no longer blocks them.
 
 ### Build and database
 - Flyway creates and upgrades the database at startup, on every profile. It takes over databases that Hibernate made and replaces the manual stock script. The `dev` profile no longer lets Hibernate change tables.

@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -56,6 +57,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @SecurityRequirements
     @Operation(summary = "Register a new customer account",
             description = "Creates an account with ROLE_CUSTOMER and returns tokens immediately. "
                     + "Passwords must be at least 8 characters and contain a letter and a digit.")
@@ -86,6 +88,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @SecurityRequirements
     @Operation(summary = "Login with username and password",
             description = "Returns JWT access + refresh tokens. Rate limited per username: after "
                     + "security.login.max-attempts failures within the window, requests return 429 until it expires.")
@@ -123,11 +126,11 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
+    @SecurityRequirements
     @Operation(summary = "Exchange a refresh token for a new token pair",
             description = "A refresh token works once: store the new one from the answer. The previous token is still "
                     + "accepted for 30 seconds, so a refresh whose answer got lost can be repeated. Using an old token "
-                    + "after that ends the login, and the user has to log in again. Send this request without an "
-                    + "Authorization header.")
+                    + "after that ends the login, and the user has to log in again.")
     @ApiResponse(responseCode = "200", description = "New tokens issued",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = AuthResponse.class)))
@@ -141,10 +144,10 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
+    @SecurityRequirements
     @Operation(summary = "Log out on this device",
             description = "Ends the login that the refresh token belongs to; other devices stay logged in. The app must "
-                    + "forget both tokens: an access token still works until it expires, at most 15 minutes. "
-                    + "Send this request without an Authorization header.")
+                    + "forget both tokens: an access token still works until it expires, at most 15 minutes.")
     @ApiResponse(responseCode = "204", description = "Logged out, also if the token was unknown or expired")
     @ApiResponse(responseCode = "400", description = "No refresh token sent",
             content = @Content(mediaType = "application/json",
