@@ -68,6 +68,14 @@ class ProductStockTest {
         assertThrows(IllegalStateException.class, () -> oversold.deductReserved(4));
     }
 
+    @Test
+    void anOversoldProductCanBeRestockedStepByStep() {
+        Money price = Money.of("12.50", "USD");
+
+        assertEquals(4, product(3, 5).withDetails("Widget", null, price, 4, null).getQuantityInStock());
+        assertThrows(IllegalStateException.class, () -> product(3, 5).withDetails("Widget", null, price, 2, null));
+    }
+
     private static Product product(int inStock, int reserved) {
         return new Product("SKU-001", "Widget", "A widget", Money.of("12.50", "USD"), inStock, reserved, 4L, "tools");
     }

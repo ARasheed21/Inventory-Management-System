@@ -11,7 +11,6 @@ import org.hibernate.envers.RevisionType;
 import org.hibernate.envers.query.AuditEntity;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -56,7 +55,6 @@ public class AuditHistoryController {
     }
 
     @GetMapping("/products/{id}")
-    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Product change history", description = "Returns the Envers revision history for a product.")
     @ApiResponse(responseCode = "200", description = "Audit history returned")
@@ -67,7 +65,6 @@ public class AuditHistoryController {
     }
 
     @GetMapping("/orders/{id}")
-    @Transactional(readOnly = true)
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Order change history", description = "Returns the Envers revision history for an order.")
     @ApiResponse(responseCode = "200", description = "Audit history returned")

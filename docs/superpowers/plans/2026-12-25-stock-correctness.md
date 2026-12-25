@@ -25,8 +25,8 @@ WebSocket clients after commit.
 
 ## Review Focus
 
-- A retry must re-read from the database. With open-in-view the session outlives the transaction, so it
-  is switched off (Task 3).
+- A retry must re-read from the database. Spring clears the open-in-view session when a transaction rolls
+  back, and a test where four buyers must all be served proves it (Task 7).
 - Two lines for one product, including quantities whose sum overflows an `int` (Task 3).
 - A database that already oversold has `reserved > in stock` after the counter is filled: reading
   products must still work, and available is 0 (Task 1).
@@ -66,7 +66,7 @@ version)` and `Order.getVersion()`. A stale `save` throws `OptimisticLockingFail
 ### Task 3: Place, pay and cancel move stock
 
 **Files:** create `application/RetryingTransaction.java`, `application/handlers/OrderStock.java`; modify the
-place, pay, cancel, ship and deliver handlers and `application.yml` (`open-in-view: false`).
+place, pay, cancel, ship and deliver handlers.
 Tests: `application/RetryingTransactionTest`, `OrderApplicationHandlersTest`, `web/OrderStockIntegrationTest`.
 
 **Produces:** `<T> T RetryingTransaction.execute(Supplier<T>)`: 5 attempts on `ConcurrencyFailureException`, then

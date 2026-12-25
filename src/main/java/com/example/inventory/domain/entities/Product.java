@@ -48,6 +48,15 @@ public class Product {
         this.category = category;
     }
 
+    /** Changes what an admin can edit. Units held by unpaid orders stay held, so stock cannot drop below them. */
+    public Product withDetails(String name, String description, Money price, int quantityInStock, String category) {
+        if (quantityInStock < quantityReserved && quantityInStock < this.quantityInStock) {
+            throw new IllegalStateException("Stock cannot drop below the " + quantityReserved
+                    + " units reserved for product: " + id);
+        }
+        return new Product(id, name, description, price, quantityInStock, quantityReserved, version, category);
+    }
+
     /** Units a customer can still order. A database that was oversold before reservations existed gives 0. */
     public int available() {
         return Math.max(0, quantityInStock - quantityReserved);
