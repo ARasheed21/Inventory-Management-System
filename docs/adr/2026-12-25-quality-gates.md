@@ -27,5 +27,7 @@ rejected, as every local test run would need Docker.
 
 - SQL in migrations and fixtures must run on both databases.
 - A released migration is never edited. A mistake is fixed by the next one.
+- Once all known old databases are upgraded, `baseline-on-migrate` should be switched off. While it is on, a database that
+  loses its history table is taken over as version 1 again.
 - A non-empty database that is not ours would also be taken over as version 1. It then fails to migrate or validate.
 - CI does not block merging until the owner makes it a required check on GitHub.

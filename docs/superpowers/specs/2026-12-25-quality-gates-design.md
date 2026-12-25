@@ -1,6 +1,6 @@
 # Real quality gates (phase 3) design
 
-Status: waiting for approval
+Status: approved
 
 ## Why
 

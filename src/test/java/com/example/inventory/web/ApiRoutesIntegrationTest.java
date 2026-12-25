@@ -34,7 +34,10 @@ class ApiRoutesIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = { "orders", "products", "cart", "inventory", "info", "admin/audit/products/SKU-001" })
     void aSecondApiPrefixLeadsNowhere(String route) throws Exception {
-        getAs("admin", "/api/api/" + route).andExpect(status().isNotFound());
+        String body = getAs("admin", "/api/api/" + route).andExpect(status().isNotFound()).andReturn().getResponse()
+                .getContentAsString();
+
+        assertThat(body).doesNotContain("Product not found");
     }
 
     @Test

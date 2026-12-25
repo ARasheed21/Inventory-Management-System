@@ -6,7 +6,7 @@ Maintainer-facing gates for publishing a release. Every item must be checked bef
 
 - [ ] The CI run of the release commit is green (all tests on PostgreSQL, domain coverage, API contract)
 - [ ] `mvn clean verify` passes from a clean working tree (no stale build artifacts)
-- [ ] Full test suite is green (current baseline: 262 tests)
+- [ ] Full test suite is green (current baseline: 263 tests)
 - [ ] Performance benchmark (`ReservationTimeoutBenchmarkTest`) passes within threshold
 - [ ] No compilation warnings introduced in changed modules
 

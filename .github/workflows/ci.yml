@@ -29,4 +29,6 @@ jobs:
 
       # The tests above wrote the contract again from the code
       - name: Check that the committed API contract is current
-        run: git -C contracts diff --exit-code
+        run: |
+          test -f contracts/.git
+          git -C contracts diff --exit-code

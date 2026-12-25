@@ -1,6 +1,11 @@
 package com.example.inventory.infrastructure.persistence;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Map;
 
 import javax.sql.DataSource;
 
@@ -11,10 +16,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.test.context.ActiveProfiles;
 
-/** Upgrades a database from before stock reservations, in a schema of its own. */
+/** Upgrades a database that Hibernate made before Flyway, in a schema of its own. */
 @SpringBootTest
 @ActiveProfiles("test")
 class DatabaseMigrationTest {
@@ -31,10 +40,15 @@ class DatabaseMigrationTest {
     private JdbcTemplate jdbc;
 
     @BeforeEach
-    void createAnOldDatabaseWithoutMigrationHistory() {
+    void createAnOldDatabase() throws SQLException {
         dropSchema();
-        settings().target("1").load().migrate();
-        jdbc.execute("DROP TABLE " + table("\"flyway_schema_history\""));
+        jdbc.execute("CREATE SCHEMA \"" + SCHEMA + "\"");
+        try (Connection connection = dataSource.getConnection()) {
+            String usualSchema = connection.getSchema();
+            connection.setSchema(SCHEMA);
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("schema-made-by-hibernate.sql"));
+            connection.setSchema(usualSchema);
+        }
         jdbc.update("INSERT INTO " + table("products")
                 + " (external_id, name, price, currency, quantity_in_stock, version)"
                 + " VALUES ('LAMP', 'Lamp', 10.00, 'USD', 10, 0), ('DESK', 'Desk', 200.00, 'USD', 5, 0)");
@@ -63,6 +77,30 @@ class DatabaseMigrationTest {
         settings().load().migrate();
 
         assertEquals(3, reserved("LAMP"));
+    }
+
+    @Test
+    void theUpgradedDatabaseFitsTheEntities() {
+        assertThatThrownBy(this::validateWithHibernate).hasStackTraceContaining("missing column [quantity_reserved]");
+
+        settings().load().migrate();
+
+        validateWithHibernate();
+    }
+
+    private void validateWithHibernate() {
+        LocalContainerEntityManagerFactoryBean hibernate = new LocalContainerEntityManagerFactoryBean();
+        hibernate.setDataSource(dataSource);
+        hibernate.setPackagesToScan("com.example.inventory");
+        hibernate.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
+        hibernate.setJpaPropertyMap(Map.of(
+                "hibernate.hbm2ddl.auto", "validate",
+                "hibernate.default_schema", "`" + SCHEMA + "`"));
+        try {
+            hibernate.afterPropertiesSet();
+        } finally {
+            hibernate.destroy();
+        }
     }
 
     private FluentConfiguration settings() {
