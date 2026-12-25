@@ -19,7 +19,8 @@ Implement identity in-application:
   `/auth/refresh`, `/auth/me`
 - roles stored per account and embedded in tokens; authorization enforced via URL rules and
   `@PreAuthorize`
-- hardening guards: startup refusal on default `jwt.secret` under production profiles, password
+- hardening guards: startup refusal on default `jwt.secret` under production profiles (widened by
+  [2026-12-25-security-defaults-closed.md](2026-12-25-security-defaults-closed.md)), password
   policy (8+ chars, letter + digit), per-username login rate limiting returning 429
 
 Keycloak remains an optional future migration for SSO/MFA/federation needs; it is not required

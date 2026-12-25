@@ -79,14 +79,17 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 - Roles: ADMIN > WAREHOUSE > CUSTOMER. Customers are always scoped to their own data via
   ownership checks; staff endpoints that need cross-customer visibility must be explicit
   (see `/api/fulfillment/orders`).
+- Ownership is checked in application handlers, before any change: commands and queries on a single
+  order take a `Requester`, and missing and foreign orders give the same 404.
+- New WebSocket destinations must be allowed in `StompJwtChannelInterceptor`; the default is refusal.
 - Password policy and login rate limiting exist — do not weaken them; extend them for new
   credential surfaces.
-- Never reintroduce the default `jwt.secret` under prod profiles; `JwtSecretGuard` fails startup
-  by design.
+- Never allow the default `jwt.secret` or demo accounts outside `DevelopmentProfiles`; `JwtSecretGuard`
+  fails startup by design.
 
 ## 7. Testing conventions
 
-- Seeded accounts (from `UserRegistry.seedAccounts`): `admin/admin`, `warehouse/warehouse`,
+- Seeded accounts (from `DevelopmentAccountSeeder`, only under `dev`/`local`/`test`): `admin/admin`, `warehouse/warehouse`,
   `customer/customer`. Helper: `TestAuthHelper.obtainAccessToken(...)`.
 - SQL fixtures live in `src/test/resources/*-test-data.sql` using the DELETE+INSERT pattern;
   create a new fixture per feature, do not mutate shared ones mid-suite.

@@ -20,8 +20,9 @@ Maintainer-facing gates for publishing a release. Every item must be checked bef
 
 ## 3. Security & configuration review
 
-- [ ] `JWT_SECRET` default is safe for the target profile (startup guard enforces this under
-      prod/production — verify the guard test passes: `JwtSecretGuardTest`)
+- [ ] First admin created through `BOOTSTRAP_ADMIN_*`, and no `admin/admin` account left in the database
+- [ ] `JWT_SECRET` default is safe for the target profile (startup guard refuses the default
+      outside dev/local/test — verify the guard test passes: `JwtSecretGuardTest`)
 - [ ] New properties are documented in README and `.env.example` if applicable
 - [ ] New endpoints have explicit authorization rules (URL rule or `@PreAuthorize`) with tests
 

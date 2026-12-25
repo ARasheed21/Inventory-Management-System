@@ -5,7 +5,7 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 ## Features
 
 - **Authentication** — `POST /auth/register` (self-service signup returning tokens), `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` returning JWT access + refresh tokens (HS256 by default, RS256 optional). Tokens carry `userId`, `email`, and `ROLE_`-prefixed `roles`. Accounts are persisted in the database with BCrypt-hashed passwords.
-- **Security hardening** — password policy on registration (min 8 chars, letter + digit), per-username login rate limiting (returns `429 Too Many Requests` after repeated failures), and a startup guard that refuses to boot with the default `jwt.secret` under production profiles.
+- **Security hardening** — password policy on registration (min 8 chars, letter + digit), per-username login rate limiting (returns `429 Too Many Requests` after repeated failures), and a startup guard that refuses to boot with the default `jwt.secret` outside the development profiles.
 - **Product catalog** — paginated, searchable, category-filterable browsing (`GET /api/products`) and product details (`GET /api/products/{id}`). Admin-only create/update via `/api/inventory/products`, with every stock change captured in an Envers audit trail.
 - **Shopping cart** — CRUD under `/api/cart`, scoped to the authenticated customer.
 - **Orders** — place orders, pay, cancel, query status/history. Customers can only see and act on their own orders; server derives ownership from the JWT.
@@ -13,7 +13,7 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 - **Reservation UX** — every order response carries a server-computed `reservationSecondsRemaining`; expired reservations cancel automatically and push `RESERVATION_EXPIRED` to the owner's WebSocket queue. Paying past the reservation window fails with `409` and pushes `PAYMENT_FAILED`.
 - **Audit history** — admin-only revision history for products and orders via `GET /api/admin/audit/products/{id}` and `GET /api/admin/audit/orders/{id}`.
 - **Reserved inventory report** — `GET /api/inventory/reserved` (WAREHOUSE/ADMIN) shows per-product stock, reserved-by-pending-orders, and available quantities.
-- **Real-time updates** — STOMP over WebSocket at `/api/ws` with JWT authentication at CONNECT; user queue `/user/queue/orders` and topic `/topic/orders`.
+- **Real-time updates** — STOMP over WebSocket at `/api/ws` with JWT authentication at CONNECT; user queue `/user/queue/orders`, and per-order topics limited to the owner and staff.
 - **Consistent error format** — every error (including security 401/403) returns `{timestamp, status, error, message, path}`.
 - **OpenAPI/Swagger** — interactive docs generated from controller annotations.
 
@@ -74,13 +74,19 @@ The API is served under the context path `/api`:
 
 ## Default credentials
 
-Database-persisted accounts seeded at startup (only if the `accounts` table is empty); they survive restarts. New customers can self-register via `POST /auth/register`.
+Demo accounts for development. They are created at startup only under the `dev`, `local` or `test` profile (never together with `prod`), and only if the `accounts` table is empty. New customers can self-register via `POST /auth/register`.
 
 | User | Password | Roles |
 |---|---|---|
 | `admin` | `admin` | `ROLE_ADMIN` |
 | `warehouse` | `warehouse` | `ROLE_WAREHOUSE` |
 | `customer` | `customer` | `ROLE_CUSTOMER` |
+
+### First admin on a real server
+
+Outside those profiles no demo accounts exist. Set `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` for the first start. The admin is created only while no admin exists, and the password must meet the registration policy. Remove the settings afterwards.
+
+> A database first started with a version before this change may still hold `admin/admin`, `warehouse/warehouse` and `customer/customer`. Delete those accounts before real use.
 
 ## Manual API walkthrough
 
@@ -209,8 +215,8 @@ Invoke-RestMethod "http://localhost:8081/api/inventory/reserved" -Headers @{Auth
 Rule of thumb: REST for request/response, WebSocket when the *server* needs to push something the client didn't ask for at that moment.
 
 **Message format:** JSON `{ "orderId": "...", "status": "..." }` — pushed on payment, ship, deliver, reservation expiry (`RESERVATION_EXPIRED`), and payment failure (`PAYMENT_FAILED` with a `reason` field).
-**Destinations:** `/user/queue/orders` (private, per user), `/topic/orders` (broadcast).
-**Auth:** the STOMP `CONNECT` frame must carry `Authorization: Bearer <accessToken>`.
+**Destinations:** `/user/queue/orders` (private, per user), `/topic/orders/{orderId}` (the order's owner and staff), `/topic/orders` (staff only). Wildcards and client `SEND` frames are refused.
+**Auth:** the STOMP `CONNECT` frame must carry `Authorization: Bearer <accessToken>`. Connections without a valid access token are closed.
 
 #### Testing it manually (Node.js, single window)
 
@@ -352,7 +358,8 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 | Property | Default | Purpose |
 |---|---|---|
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | `jdbc:postgresql://localhost:5432/inventory_db` / `inventory` / `inventory` | Database connection |
-| `JWT_SECRET` | `change-me-please` | HS256 signing secret. **Startup fails under prod/production profiles if unset or left at the default** |
+| `JWT_SECRET` | `change-me-please` | HS256 signing secret. **Startup fails with the default unless the `dev`, `local` or `test` profile is active (and `prod` is not)** |
+| `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` | empty | First admin account, created outside the development profiles while no admin exists |
 | `jwt.use-rs256` | `false` | Switch to RS256 with PEM keys (`docs/frontend-req/rs256.md`) |
 | `cors.allowed-origins` | comma-separated list | Allowed browser origins |
 | `jwt.access-token-expiration-seconds` / `jwt.refresh-token-expiration-seconds` | `900` / `604800` | Token lifetimes |
@@ -364,7 +371,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (72 tests)
+- `src/test/java` — unit and integration tests (152 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)
@@ -375,6 +382,6 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 
 - The `dev` profile auto-creates/updates the database schema (`ddl-auto: update`).
 - Error responses always follow the same JSON shape so clients can centralize handling.
-- For production: set a strong `JWT_SECRET` (the app refuses to start without one under prod profiles, or enable RS256), restrict `cors.allowed-origins`, and use PostgreSQL rather than H2.
+- For production: set a strong `JWT_SECRET` (the app refuses to start without one outside the development profiles), restrict `cors.allowed-origins`, and use PostgreSQL rather than H2.
 - Login attempts are rate-limited per username: after 5 failures within 60s (configurable), even correct passwords return `429` until the window expires.
-- Product and order changes are audited via Hibernate Envers (`revinfo`, `*_aud` tables); expose history through `/api/admin/audit/*`.
+- Product and order changes are audited via Hibernate Envers (`revinfo`, `*_aud` tables); expose history through `/api/admin/audit/*`. Each revision names the signed-in user, or `system` for scheduled jobs.

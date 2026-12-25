@@ -27,6 +27,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+- Paying for or cancelling another customer's order no longer changes it. Ownership is checked in the handlers, before any change or notification.
+- Refresh tokens are refused as access tokens, on REST and WebSocket.
+- WebSocket connections need an access token. Order topics are limited to the owner and staff, and wildcards and client `SEND` frames are refused.
+- Demo accounts and the default `jwt.secret` work only under the `dev`, `local` or `test` profile, and never together with `prod`.
+- Audit history records the signed-in user instead of always `system`. Nobody can register as `system`.
+- The first admin on a real server is created from `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`.
+
+### Breaking for clients
+- `GET /orders/{id}`, `GET /orders/status/{id}` and `POST /orders/{id}/cancel` return 404 instead of 400 for an order that does not exist.
+- `/topic/orders/{id}` was open to anyone. It now needs the owner's or a staff member's access token.
+- Starting without a profile needs `JWT_SECRET` and creates no demo accounts.
+
 ### Added
 - Completed the web API and OpenAPI transport boundary for order management.
 - Added controller integration coverage for API contracts and security posture.
