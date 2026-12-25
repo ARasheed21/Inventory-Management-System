@@ -20,7 +20,8 @@ only when a `prod` profile was named, so forgetting the profile switched them on
   topics are limited to the owner and staff.
 - **A server counts as real unless it says otherwise.** `DevelopmentProfiles` is the one definition of
   a development machine: `dev`, `local` or `test`, and never together with `prod` or `production`.
-  Demo accounts and the default secret depend on it.
+  Demo accounts and the default secret depend on it, and any other server refuses to start while a demo
+  account still has its well-known password.
 - **The first admin comes from `BOOTSTRAP_ADMIN_*` settings**, only while no admin exists.
 
 Spring Security's `@EnableWebSocketSecurity` was considered for the STOMP rules. It adds a dependency

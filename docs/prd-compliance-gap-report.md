@@ -3,11 +3,11 @@
 ## Scope
 This report compares the PRD user stories and contract expectations in [docs/prd.md](docs/prd.md) with the current code and test evidence in the repository.
 
-> Last updated: 2026-08-24. Gap numbers are kept stable across revisions for traceability; solved gaps move to the "Resolved" section with their resolution evidence.
+> Last updated: 2026-12-25. Gap numbers are kept stable across revisions for traceability; solved gaps move to the "Resolved" section with their resolution evidence.
 
 ## Verification Evidence
 The current repository was re-verified with Maven test evidence from the latest run:
-- `mvn test` -> `Tests run: 72, Failures: 0, Errors: 0, Skipped: 0`
+- `mvn test` -> `Tests run: 165, Failures: 0, Errors: 0, Skipped: 0`
 - `BUILD SUCCESS`
 
 That result is consistent with the current controller, domain, persistence, security, registration, and benchmark proof points.
@@ -51,7 +51,7 @@ Resolution evidence:
 - Accounts are persisted in a database `accounts` table ([AccountJpaEntity.java](../src/main/java/com/example/inventory/infrastructure/persistence/jpa/AccountJpaEntity.java)) with unique username/email and BCrypt password hashes.
 - Customer self-registration exists (`POST /auth/register` in [AuthController.java](../src/main/java/com/example/inventory/web/controllers/AuthController.java)) with a password policy (min 8 chars, must contain a letter and a digit) returning `400` for weak passwords.
 - Login is rate-limited ([LoginRateLimiter.java](../src/main/java/com/example/inventory/infrastructure/security/LoginRateLimiter.java)): after `security.login.max-attempts` (default 5) failed attempts within the window, even correct credentials receive `429 Too Many Requests`.
-- Production hardening guard ([JwtSecretGuard.java](../src/main/java/com/example/inventory/infrastructure/security/JwtSecretGuard.java)): the application refuses to start when `prod`/`production` profile is active and `jwt.secret` is unset or the well-known default.
+- Production hardening guard ([JwtSecretGuard.java](../src/main/java/com/example/inventory/infrastructure/security/JwtSecretGuard.java)): the application refuses to start while `jwt.secret` is unset or the well-known default, unless the `dev`, `local` or `test` profile is active without `prod`.
 - Roles are loaded from the database and drive authorization end-to-end; registered CUSTOMER tokens are rejected on admin endpoints.
 - Verified by [RegistrationIntegrationTest.java](../src/test/java/com/example/inventory/web/RegistrationIntegrationTest.java), [LoginRateLimitIntegrationTest.java](../src/test/java/com/example/inventory/web/LoginRateLimitIntegrationTest.java), and [JwtSecretGuardTest.java](../src/test/java/com/example/inventory/infrastructure/security/JwtSecretGuardTest.java).
 
@@ -115,7 +115,7 @@ Resolution evidence:
 _None. All PRD compliance gaps (1-10) are resolved as of this revision._
 
 ## Bottom Line
-The repository now fully satisfies the PRD's user stories at the API level: customer catalog browsing, cart, admin inventory CRUD with audited stock changes, persistent account/registration with hardened login, order lifecycle with warehouse fulfillment, reservation countdown and expiry/payment-failure WebSocket notifications, audit-history endpoints, and reserved-inventory reporting — backed by a green 72-test suite.
+The repository now fully satisfies the PRD's user stories at the API level: customer catalog browsing, cart, admin inventory CRUD with audited stock changes, persistent account/registration with hardened login, order lifecycle with warehouse fulfillment, reservation countdown and expiry/payment-failure WebSocket notifications, audit-history endpoints, and reserved-inventory reporting — backed by a green 165-test suite.
 
 ## Recommended next steps (beyond PRD compliance)
 1. Optional: migrate identity to a Keycloak realm for SSO/MFA/federation when multiple clients need it.

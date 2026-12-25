@@ -32,12 +32,15 @@ All notable changes to this project will be documented in this file.
 - Refresh tokens are refused as access tokens, on REST and WebSocket.
 - WebSocket connections need an access token. Order topics are limited to the owner and staff, and wildcards and client `SEND` frames are refused.
 - Demo accounts and the default `jwt.secret` work only under the `dev`, `local` or `test` profile, and never together with `prod`.
+- A real server refuses to start while a demo account still has its well-known password.
+- A refresh token stops working when its account is deleted, even if the username is registered again.
 - Audit history records the signed-in user instead of always `system`. Nobody can register as `system`.
 - The first admin on a real server is created from `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`.
 
 ### Breaking for clients
 - `GET /orders/{id}`, `GET /orders/status/{id}` and `POST /orders/{id}/cancel` return 404 instead of 400 for an order that does not exist.
 - `/topic/orders/{id}` was open to anyone. It now needs the owner's or a staff member's access token.
+- The WebSocket contract no longer lists a `PAID` push. It was documented but never sent.
 - Starting without a profile needs `JWT_SECRET` and creates no demo accounts.
 
 ### Added

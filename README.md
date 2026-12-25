@@ -86,7 +86,9 @@ Demo accounts for development. They are created at startup only under the `dev`,
 
 Outside those profiles no demo accounts exist. Set `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` for the first start. The admin is created only while no admin exists, and the password must meet the registration policy. Remove the settings afterwards.
 
-> A database first started with a version before this change may still hold `admin/admin`, `warehouse/warehouse` and `customer/customer`. Delete those accounts before real use.
+The base configuration only validates the database schema and does not create it. For an empty database, start once with the profiles `dev,prod`: that creates the tables without the demo accounts.
+
+> A database that was ever started with `dev` alone holds `admin/admin`, `warehouse/warehouse` and `customer/customer`. A real server refuses to start while one of them still has its demo password. Delete them (`DELETE FROM accounts WHERE username IN ('admin', 'warehouse', 'customer')`) and set a new `JWT_SECRET`, which also ends every session that was open with them.
 
 ## Manual API walkthrough
 
@@ -207,14 +209,13 @@ Invoke-RestMethod "http://localhost:8081/api/inventory/reserved" -Headers @{Auth
 
 | Scenario | Use |
 |---|---|
-| Customer's order page should flip from PENDING to PAID/SHIPPED instantly, without refresh or polling | WebSocket (`/user/queue/orders`) |
-| Admin dashboard shows incoming orders / stock changes live across all connected admins | WebSocket (`/topic/orders`) |
-| Same user logged in on phone and web — cart/order change on one appears on the other | WebSocket (per-user queue) |
+| Customer's order page should flip to SHIPPED/DELIVERED instantly, without refresh or polling | WebSocket (`/topic/orders/{orderId}`) |
+| Tell the customer that a reservation expired or a payment failed | WebSocket (`/user/queue/orders`) |
 | One-off lookups ("what is this order's status?"), product browsing, checkout submit | REST — simpler, use `GET /api/orders/status/{orderId}` |
 
 Rule of thumb: REST for request/response, WebSocket when the *server* needs to push something the client didn't ask for at that moment.
 
-**Message format:** JSON `{ "orderId": "...", "status": "..." }` — pushed on payment, ship, deliver, reservation expiry (`RESERVATION_EXPIRED`), and payment failure (`PAYMENT_FAILED` with a `reason` field).
+**Message format:** JSON `{ "orderId": "...", "status": "..." }` — ship and deliver go to the order's topic; reservation expiry (`RESERVATION_EXPIRED`) and payment failure (`PAYMENT_FAILED` with a `reason` field) go to the owner's queue. A successful payment is not pushed.
 **Destinations:** `/user/queue/orders` (private, per user), `/topic/orders/{orderId}` (the order's owner and staff), `/topic/orders` (staff only). Wildcards and client `SEND` frames are refused.
 **Auth:** the STOMP `CONNECT` frame must carry `Authorization: Bearer <accessToken>`. Connections without a valid access token are closed.
 
@@ -333,13 +334,13 @@ content-type:application/json
 ```
 
 Notes:
-- If you skip the `Authorization` header in CONNECT, the connection opens but no user is authenticated, so nothing arrives on `/user/queue/orders`.
+- If you skip the `Authorization` header in CONNECT, the server answers with an `ERROR` frame and closes the connection.
 - In the Flutter/JS frontend you won't deal with any of this framing manually — libraries like `stomp_dart_client` (Dart) or `stompjs` + `sockjs-client` (web) handle SockJS wrapping and STOMP framing for you.
 - The full flow is also covered by an automated test (`WebSocketIntegrationTest`).
 
 ## Run the tests
 
-Full suite (72 tests, uses H2 automatically):
+Full suite (165 tests, uses H2 automatically):
 
 ```bash
 mvn test
@@ -371,7 +372,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (152 tests)
+- `src/test/java` — unit and integration tests (165 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)
