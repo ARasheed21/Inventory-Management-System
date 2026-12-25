@@ -8,6 +8,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -25,8 +26,10 @@ import com.nimbusds.jose.proc.SecurityContext;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -150,18 +153,35 @@ public class SecurityConfig {
                 }
         }
 
+        /** The decoder everything gets by default: access tokens only. */
         @Bean
+        @Primary
         public JwtDecoder jwtDecoder(@Value("${jwt.secret:change-me-please}") String jwtSecret) throws Exception {
+                return decoderFor(TokenTypeValidator.ACCESS, jwtSecret);
+        }
+
+        /** Used only by the token-refresh endpoint. */
+        @Bean
+        public JwtDecoder refreshTokenDecoder(@Value("${jwt.secret:change-me-please}") String jwtSecret)
+                        throws Exception {
+                return decoderFor(TokenTypeValidator.REFRESH, jwtSecret);
+        }
+
+        private JwtDecoder decoderFor(String tokenType, String jwtSecret) throws Exception {
+                NimbusJwtDecoder decoder;
                 if (useRs256) {
                         var publicKey = PemKeyUtils.loadPublicKey(rsaPublicKeyPath);
-                        return NimbusJwtDecoder.withPublicKey((java.security.interfaces.RSAPublicKey) publicKey)
+                        decoder = NimbusJwtDecoder.withPublicKey((java.security.interfaces.RSAPublicKey) publicKey)
                                         .build();
                 } else {
                         SecretKey secretKey = deriveHs256Secret(jwtSecret);
-                        return NimbusJwtDecoder.withSecretKey(secretKey)
+                        decoder = NimbusJwtDecoder.withSecretKey(secretKey)
                                         .macAlgorithm(org.springframework.security.oauth2.jose.jws.MacAlgorithm.HS256)
                                         .build();
                 }
+                decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                                JwtValidators.createDefault(), new TokenTypeValidator(tokenType)));
+                return decoder;
         }
 
         private SecretKey deriveHs256Secret(String jwtSecret) throws NoSuchAlgorithmException {
