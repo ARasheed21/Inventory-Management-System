@@ -197,6 +197,13 @@ class JpaPersistenceIntegrationTest {
             }
             firstEntityManager.close();
             secondEntityManager.close();
+            // It was committed, and lists of all orders in other tests cannot read an order without items.
+            EntityManager cleanup = entityManagerFactory.createEntityManager();
+            cleanup.getTransaction().begin();
+            cleanup.createQuery("DELETE FROM OrderJpaEntity o WHERE o.id = :id")
+                    .setParameter("id", persisted.getId()).executeUpdate();
+            cleanup.getTransaction().commit();
+            cleanup.close();
         }
     }
 }

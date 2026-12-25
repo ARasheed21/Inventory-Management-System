@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
+import com.example.inventory.application.ResourceNotFoundException;
 import com.example.inventory.domain.entities.CartItem;
 import com.example.inventory.domain.repositories.CartRepository;
 import com.example.inventory.domain.repositories.ProductRepository;
@@ -35,9 +36,7 @@ public class CartHandler {
     }
 
     public CartItem updateCartItem(String customerId, String itemId, String productId, int quantity) {
-        CartItem item = cartRepository.findById(itemId)
-                .filter(existing -> existing.customerId().equals(customerId))
-                .orElseThrow(() -> new IllegalArgumentException("Cart item not found or access denied"));
+        CartItem item = load(customerId, itemId);
         String effectiveProductId = productId != null && !productId.isBlank() ? productId : item.productId();
         validateProduct(effectiveProductId, quantity);
         if (!item.productId().equals(effectiveProductId)) {
@@ -49,10 +48,15 @@ public class CartHandler {
     }
 
     public void deleteCartItem(String customerId, String itemId) {
-        CartItem item = cartRepository.findById(itemId)
-                .filter(existing -> existing.customerId().equals(customerId))
-                .orElseThrow(() -> new IllegalArgumentException("Cart item not found or access denied"));
+        CartItem item = load(customerId, itemId);
         cartRepository.deleteById(item.id());
+    }
+
+    /** An item of another customer looks the same as one that does not exist. */
+    private CartItem load(String customerId, String itemId) {
+        return cartRepository.findById(itemId)
+                .filter(existing -> existing.customerId().equals(customerId))
+                .orElseThrow(() -> new ResourceNotFoundException("Cart item not found: " + itemId));
     }
 
     private void validateProduct(String productId, int quantity) {

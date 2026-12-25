@@ -9,7 +9,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 
 - Spring Boot 3.5 / Java 21 modular monolith: `domain` → `application` → `infrastructure` → `web`
 - PostgreSQL (runtime, and tests on GitHub) / H2 (local tests); Flyway migrations; JWT auth; STOMP WebSocket; OpenAPI via springdoc
-- Current state: all 10 PRD gaps resolved, 307 green tests. Do not regress these.
+- Current state: all 10 PRD gaps resolved, 321 green tests. Do not regress these.
 - PRD user stories are the source of truth (`docs/prd.md`); compliance status in
   `docs/prd-compliance-gap-report.md`
 

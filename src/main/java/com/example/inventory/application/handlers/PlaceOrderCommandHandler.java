@@ -40,7 +40,8 @@ public class PlaceOrderCommandHandler {
         return transaction.execute(() -> place(request));
     }
 
-    private OrderResponse place(CreateOrderRequest request) {
+    /** Call it inside the transaction that decides what is ordered. */
+    OrderResponse place(CreateOrderRequest request) {
         Map<String, Product> products = lockProducts(request);
         List<OrderItem> items = new ArrayList<>();
         for (CreateOrderItemRequest itemRequest : request.items()) {

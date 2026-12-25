@@ -2,10 +2,12 @@ package com.example.inventory.web.mapper;
 
 import org.springframework.stereotype.Component;
 
+import com.example.inventory.application.commands.CheckOutCartCommand;
 import com.example.inventory.application.commands.PlaceOrderCommand;
 import com.example.inventory.application.dto.CreateOrderItemRequest;
 import com.example.inventory.application.dto.OrderPage;
 import com.example.inventory.domain.valueobjects.Address;
+import com.example.inventory.web.dto.CheckoutRequest;
 import com.example.inventory.web.dto.CreateOrderRequest;
 import com.example.inventory.web.dto.OrderItemResponse;
 import com.example.inventory.web.dto.OrderListResponse;
@@ -22,6 +24,10 @@ public class OrderMapper {
                         .map(item -> new CreateOrderItemRequest(item.productId(), item.quantity()))
                         .toList(),
                 toAddress(request.shippingAddress())));
+    }
+
+    public CheckOutCartCommand toCheckOutCartCommand(String customerId, CheckoutRequest request) {
+        return new CheckOutCartCommand(customerId, toAddress(request.shippingAddress()));
     }
 
     public OrderResponse toWebResponse(com.example.inventory.application.dto.OrderResponse response) {

@@ -42,7 +42,7 @@ Resolution evidence:
 - Full cart API in [CartController.java](../src/main/java/com/example/inventory/web/controllers/CartController.java): get (`GET /api/cart`), add (`POST /api/cart`), update (`PUT /api/cart/{itemId}`), remove (`DELETE /api/cart/{itemId}`), scoped to the authenticated principal.
 - Verified by [CartControllerIntegrationTest.java](../src/test/java/com/example/inventory/web/CartControllerIntegrationTest.java).
 
-Note: placing an order still accepts a raw item list rather than orchestrating from cart contents; treat "place-order-from-cart" as a small follow-up if the PRD requires it strictly.
+Ordering straight from the cart (story 8) is `POST /api/cart/checkout`, verified by [CartCheckoutIntegrationTest.java](../src/test/java/com/example/inventory/web/CartCheckoutIntegrationTest.java).
 
 #### Gap 8. Security identity model — RESOLVED
 PRD stories: 23, 24, 25

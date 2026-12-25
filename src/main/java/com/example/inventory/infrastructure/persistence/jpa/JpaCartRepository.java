@@ -25,6 +25,12 @@ public class JpaCartRepository implements CartRepository {
     }
 
     @Override
+    @Transactional
+    public List<CartItem> findByCustomerIdForUpdate(String customerId) {
+        return repository.findByCustomerIdForUpdate(customerId).stream().map(this::toDomain).toList();
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<CartItem> findById(String itemId) {
         return repository.findByExternalId(itemId).map(this::toDomain);

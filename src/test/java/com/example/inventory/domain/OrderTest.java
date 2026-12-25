@@ -36,6 +36,15 @@ class OrderTest {
     }
 
     @Test
+    void anOrderHasOneCurrency() {
+        List<OrderItem> items = List.of(
+                new OrderItem("product-1", "Lamp", 1, Money.of("10.00", "USD"), SKU.of("SKU-1")),
+                new OrderItem("product-2", "Rug", 1, Money.of("80.00", "EUR"), SKU.of("SKU-2")));
+
+        assertThrows(IllegalArgumentException.class, () -> Order.create("customer-1", items, TestOrders.ADDRESS));
+    }
+
+    @Test
     void shouldTransitionPendingOrderToPaid() {
         Order order = createDefaultOrder();
 
