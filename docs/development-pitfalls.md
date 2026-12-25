@@ -26,6 +26,13 @@
 - Concrete case: `LoginRateLimiter` bugs (double-counted failure, sentinel wipe) were found in
   seconds by a unit test after three expensive integration cycles missed them.
 
+### 1.4 "Unable to establish loopback connection" on Windows
+- On some Windows machines every `RANDOM_PORT` test class fails to start with this error, because the
+  JVM cannot create its Unix-domain socket in the default TEMP folder.
+- **Rule**: create a short folder such as `target/uds` and set
+  `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=target/uds`. `mvn clean` deletes the folder, so run
+  clean first, create it, then run the tests.
+
 ## 2. Test Design Rules
 
 ### 2.1 State preconditions explicitly before writing a RED test
@@ -35,7 +42,7 @@
   confirm they exist in the fixture before writing the test.
 
 ### 2.2 Use seeded accounts and fixtures
-- Seeded logins (from `UserRegistry.seedAccounts`): `admin/admin`, `warehouse/warehouse`,
+- Seeded logins (from `DevelopmentAccountSeeder`, only under `dev`/`local`/`test`): `admin/admin`, `warehouse/warehouse`,
   `customer/customer`.
 - SQL fixtures follow the `DELETE FROM ...; INSERT ...` pattern in `src/test/resources/*-test-data.sql`;
   create a new fixture per feature instead of mutating shared ones.

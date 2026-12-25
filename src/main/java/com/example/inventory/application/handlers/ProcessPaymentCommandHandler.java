@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 import com.example.inventory.application.commands.ProcessPaymentCommand;
 import com.example.inventory.application.dto.OrderResponse;
 import com.example.inventory.application.ports.PaymentFailureNotifier;
-import com.example.inventory.application.ResourceNotFoundException;
 import com.example.inventory.domain.entities.Order;
 import com.example.inventory.domain.repositories.OrderRepository;
 
@@ -23,8 +22,7 @@ public class ProcessPaymentCommandHandler {
     }
 
     public OrderResponse handle(ProcessPaymentCommand command) {
-        Order order = orderRepository.findById(command.orderId())
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + command.orderId()));
+        Order order = OrderAccess.load(orderRepository, command.orderId(), command.requester());
         try {
             ensurePayable(order);
             order.pay();

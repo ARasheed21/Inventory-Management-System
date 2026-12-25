@@ -146,6 +146,23 @@ class RegistrationIntegrationTest {
     }
 
     @Test
+    void shouldRejectTheNameTheAuditTrailUsesForBackgroundJobs() throws Exception {
+        for (String username : new String[] { "system", "SYSTEM", " system ", "system\u2003", "sys\u200Btem",
+                "\uFF53ystem" }) {
+            mockMvc.perform(post("/auth/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                              "username": "%s",
+                              "email": "system-user@example.com",
+                              "password": "s3cret-pass"
+                            }
+                            """.formatted(username)))
+                    .andExpect(status().isConflict());
+        }
+    }
+
+    @Test
     void shouldRejectDuplicateUsernameOrEmail() throws Exception {
         mockMvc.perform(post("/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)

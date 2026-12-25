@@ -19,6 +19,21 @@
             "name": "jwt.refresh-token-expiration-seconds",
             "type": "java.lang.Integer",
             "description": "Refresh token TTL in seconds."
+        },
+        {
+            "name": "security.bootstrap-admin.username",
+            "type": "java.lang.String",
+            "description": "Username of the first admin, created at startup outside dev/local/test when no admin exists."
+        },
+        {
+            "name": "security.bootstrap-admin.email",
+            "type": "java.lang.String",
+            "description": "Email of the first admin."
+        },
+        {
+            "name": "security.bootstrap-admin.password",
+            "type": "java.lang.String",
+            "description": "Password of the first admin. Must meet the registration password policy."
         }
     ]
 }

@@ -19,7 +19,9 @@ import com.example.inventory.domain.entities.Product;
 import com.example.inventory.domain.repositories.OrderRepository;
 import com.example.inventory.domain.repositories.ProductRepository;
 import com.example.inventory.domain.valueobjects.Money;
+import com.example.inventory.domain.valueobjects.OrderItem;
 import com.example.inventory.domain.valueobjects.OrderStatus;
+import com.example.inventory.domain.valueobjects.SKU;
 
 import org.junit.jupiter.api.Test;
 
@@ -64,7 +66,7 @@ class OrderApplicationHandlersTest {
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)))));
 
-        OrderResponse updated = paymentHandler.handle(new ProcessPaymentCommand(created.id()));
+        OrderResponse updated = paymentHandler.handle(new ProcessPaymentCommand(created.id(), new Requester("c-1", false)));
 
         assertEquals(OrderStatus.PAID.name(), updated.status());
     }
@@ -78,7 +80,7 @@ class OrderApplicationHandlersTest {
 
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)))));
-        OrderResponse updated = cancelHandler.handle(new CancelOrderCommand(created.id()));
+        OrderResponse updated = cancelHandler.handle(new CancelOrderCommand(created.id(), new Requester("c-1", false)));
 
         assertEquals(OrderStatus.CANCELLED.name(), updated.status());
     }
@@ -94,7 +96,7 @@ class OrderApplicationHandlersTest {
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)))));
 
-        OrderResponse orderResponse = getOrderHandler.handle(new GetOrderQuery(created.id()));
+        OrderResponse orderResponse = getOrderHandler.handle(new GetOrderQuery(created.id(), new Requester("c-1", false)));
         InventoryItemResponse inventory = inventoryHandler.handle(new GetInventoryQuery());
 
         assertEquals(created.id(), orderResponse.id());
@@ -112,6 +114,33 @@ class OrderApplicationHandlersTest {
 
         assertThrows(IllegalArgumentException.class, () -> handler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1))))));
+    }
+
+    @Test
+    void strangersPaymentOnAnExpiredOrderIsNotReportedToTheOwner() {
+        InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
+        orderRepository.save(Order.create("order-expired", "owner",
+                List.of(new OrderItem("product-1", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
+                Instant.now().minusSeconds(60 * 60)));
+        List<String> notified = new ArrayList<>();
+        ProcessPaymentCommandHandler handler = new ProcessPaymentCommandHandler(orderRepository,
+                (orderId, customerId, reason) -> notified.add(customerId));
+
+        assertThrows(ResourceNotFoundException.class, () -> handler.handle(
+                new ProcessPaymentCommand("order-expired", new Requester("stranger", false))));
+
+        assertEquals(List.of(), notified);
+    }
+
+    @Test
+    void requesterWithoutAUsernameOwnsNothing() {
+        InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
+        orderRepository.save(Order.create("order-1", "owner",
+                List.of(new OrderItem("product-1", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
+                Instant.now()));
+
+        assertThrows(ResourceNotFoundException.class, () -> new GetOrderQueryHandler(orderRepository)
+                .handle(new GetOrderQuery("order-1", new Requester(null, false))));
     }
 
     private static class InMemoryOrderRepository implements OrderRepository {

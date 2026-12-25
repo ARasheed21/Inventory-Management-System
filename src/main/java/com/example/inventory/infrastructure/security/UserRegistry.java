@@ -1,17 +1,17 @@
 package com.example.inventory.infrastructure.security;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.context.annotation.Bean;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import com.example.inventory.infrastructure.audit.AuditRevisionListener;
 import com.example.inventory.infrastructure.persistence.jpa.AccountJpaEntity;
 import com.example.inventory.infrastructure.persistence.jpa.AccountJpaEntityRepository;
 
@@ -24,24 +24,6 @@ public class UserRegistry {
         this.accountRepository = accountRepository;
     }
 
-    @Bean
-    public ApplicationRunner seedAccounts(PasswordEncoder passwordEncoder) {
-        return args -> {
-            if (accountRepository.count() > 0) {
-                return;
-            }
-            accountRepository.save(new AccountJpaEntity(
-                    UUID.randomUUID().toString(), "admin", "admin@example.com",
-                    passwordEncoder.encode("admin"), List.of("ADMIN")));
-            accountRepository.save(new AccountJpaEntity(
-                    UUID.randomUUID().toString(), "warehouse", "warehouse@example.com",
-                    passwordEncoder.encode("warehouse"), List.of("WAREHOUSE")));
-            accountRepository.save(new AccountJpaEntity(
-                    UUID.randomUUID().toString(), "customer", "customer@example.com",
-                    passwordEncoder.encode("customer"), List.of("CUSTOMER")));
-        };
-    }
-
     public UserDetailsService userDetailsService() {
         return username -> accountRepository.findByUsername(username)
                 .map(this::toUserDetails)
@@ -52,8 +34,16 @@ public class UserRegistry {
         return accountRepository.findByUsername(username).map(this::toRegisteredUser);
     }
 
+    /** Ignores case, look-alike characters and visible or invisible spaces. */
+    private static boolean looksLikeBackgroundAuthor(String username) {
+        String visible = Normalizer.normalize(username, Normalizer.Form.NFKC).replaceAll("[\\p{Z}\\p{C}]", "");
+        return AuditRevisionListener.BACKGROUND_AUTHOR.equalsIgnoreCase(visible);
+    }
+
+    /** Also true for the name the audit trail uses for background jobs, so nobody can pose as one. */
     public boolean existsByUsernameOrEmail(String username, String email) {
-        return accountRepository.existsByUsernameIgnoreCase(username)
+        return looksLikeBackgroundAuthor(username)
+                || accountRepository.existsByUsernameIgnoreCase(username)
                 || accountRepository.existsByEmailIgnoreCase(email);
     }
 

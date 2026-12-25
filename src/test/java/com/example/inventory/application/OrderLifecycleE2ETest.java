@@ -50,7 +50,8 @@ class OrderLifecycleE2ETest {
         OrderResponse created = placeOrderCommandHandler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("customer-lifecycle", List.of(new CreateOrderItemRequest("SKU-001", 2)))));
 
-        OrderResponse paid = processPaymentCommandHandler.handle(new ProcessPaymentCommand(created.id()));
+        OrderResponse paid = processPaymentCommandHandler.handle(
+                new ProcessPaymentCommand(created.id(), new Requester("customer-lifecycle", false)));
         OrderResponse shipped = shipOrderCommandHandler.handle(new ShipOrderCommand(created.id()));
         OrderResponse delivered = deliverOrderCommandHandler.handle(new DeliverOrderCommand(created.id()));
 

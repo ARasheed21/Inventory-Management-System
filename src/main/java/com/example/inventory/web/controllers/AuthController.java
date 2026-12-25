@@ -123,14 +123,14 @@ public class AuthController {
     @ApiResponse(responseCode = "401", description = "Invalid or expired refresh token")
     public ResponseEntity<?> refresh(@Valid @RequestBody RefreshRequest request) {
         try {
-            String token = request.refreshToken();
-            var jwt = jwtService.decodeToken(token);
+            var jwt = jwtService.decodeRefreshToken(request.refreshToken());
             String username = jwt.getSubject();
             var user = userRegistry.findByUsername(username);
-            if (user.isEmpty()) {
+            // The username may have been deleted and registered again: the token belongs to the old account.
+            if (user.isEmpty() || !user.get().id().equals(jwt.getClaimAsString("userId"))) {
                 return unauthorized("/auth/refresh", "Invalid refresh token");
             }
-            return ResponseEntity.ok(jwtService.refreshTokens(token, user.get()));
+            return ResponseEntity.ok(jwtService.generateTokens(user.get()));
         } catch (Exception ex) {
             return unauthorized("/auth/refresh", "Invalid refresh token");
         }

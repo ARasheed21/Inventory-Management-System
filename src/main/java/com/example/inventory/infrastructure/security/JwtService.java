@@ -3,6 +3,7 @@ package com.example.inventory.infrastructure.security;
 import java.time.Instant;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -19,17 +20,18 @@ import com.example.inventory.web.dto.AuthResponse;
 public class JwtService {
 
     private final JwtEncoder jwtEncoder;
-    private final JwtDecoder jwtDecoder;
+    private final JwtDecoder refreshTokenDecoder;
     private final long accessTokenExpirationSeconds;
     private final long refreshTokenExpirationSeconds;
     private final JwsHeader jwsHeader;
 
-    public JwtService(JwtEncoder jwtEncoder, JwtDecoder jwtDecoder,
+    public JwtService(JwtEncoder jwtEncoder,
+            @Qualifier("refreshTokenDecoder") JwtDecoder refreshTokenDecoder,
             @Value("${jwt.access-token-expiration-seconds}") long accessTokenExpirationSeconds,
             @Value("${jwt.refresh-token-expiration-seconds}") long refreshTokenExpirationSeconds,
             @Value("${jwt.use-rs256:false}") boolean useRs256) {
         this.jwtEncoder = jwtEncoder;
-        this.jwtDecoder = jwtDecoder;
+        this.refreshTokenDecoder = refreshTokenDecoder;
         this.accessTokenExpirationSeconds = accessTokenExpirationSeconds;
         this.refreshTokenExpirationSeconds = refreshTokenExpirationSeconds;
         this.jwsHeader = useRs256
@@ -49,7 +51,7 @@ public class JwtService {
                 .claim("userId", user.id())
                 .claim("email", user.email())
                 .claim("roles", roles)
-                .claim("type", "access")
+                .claim(TokenTypeValidator.CLAIM, TokenTypeValidator.ACCESS)
                 .build())).getTokenValue();
 
         String refreshToken = jwtEncoder.encode(JwtEncoderParameters.from(jwsHeader, JwtClaimsSet.builder()
@@ -57,21 +59,14 @@ public class JwtService {
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(refreshTokenExpirationSeconds))
                 .claim("userId", user.id())
-                .claim("type", "refresh")
+                .claim(TokenTypeValidator.CLAIM, TokenTypeValidator.REFRESH)
                 .build())).getTokenValue();
 
         return new AuthResponse(accessToken, refreshToken, accessTokenExpirationSeconds);
     }
 
-    public Jwt decodeToken(String token) {
-        return jwtDecoder.decode(token);
-    }
-
-    public AuthResponse refreshTokens(String refreshToken, UserRegistry.RegisteredUser user) {
-        Jwt jwt = decodeToken(refreshToken);
-        if (!"refresh".equals(jwt.getClaimAsString("type"))) {
-            throw new IllegalArgumentException("Invalid refresh token");
-        }
-        return generateTokens(user);
+    /** Fails with a JwtException for anything but a valid, unexpired refresh token. */
+    public Jwt decodeRefreshToken(String token) {
+        return refreshTokenDecoder.decode(token);
     }
 }

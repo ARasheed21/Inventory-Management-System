@@ -16,8 +16,7 @@ public class CancelOrderCommandHandler {
     }
 
     public OrderResponse handle(CancelOrderCommand command) {
-        Order order = orderRepository.findById(command.orderId())
-                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + command.orderId()));
+        Order order = OrderAccess.load(orderRepository, command.orderId(), command.requester());
         order.cancel();
         orderRepository.save(order);
         return new OrderResponse(order.getId(), order.getCustomerId(), order.getStatus().name(),
