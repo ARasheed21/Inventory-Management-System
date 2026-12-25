@@ -14,10 +14,6 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
     show-sql: true
-  security:
-    user:
-      name: admin
-      password: admin
 
 server:
   port: 8080
@@ -38,6 +34,12 @@ management:
 
 cors:
   allowed-origins: http://localhost:3000,https://dashboard.dev.example.com
+
+security:
+  bootstrap-admin:
+    username: ${BOOTSTRAP_ADMIN_USERNAME:}
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
 
 jwt:
   secret: ${JWT_SECRET:change-me-please}
