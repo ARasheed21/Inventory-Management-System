@@ -64,10 +64,17 @@ public class JpaProductRepository implements ProductRepository {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         var result = productJpaEntityRepository.findAll(spec,
-                PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "name")));
+                // The id gives products with the same name a fixed order, so that no page repeats or skips one.
+                PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.ASC, "name", "id")));
 
         List<Product> products = result.getContent().stream().map(productJpaMapper::toDomain).toList();
         return new SearchResult(products, result.getTotalElements(), result.getNumber(), result.getSize());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> findCategories() {
+        return productJpaEntityRepository.findCategories();
     }
 
     @Override

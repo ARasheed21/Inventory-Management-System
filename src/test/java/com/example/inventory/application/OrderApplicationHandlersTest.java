@@ -219,6 +219,11 @@ class OrderApplicationHandlersTest {
         }
 
         @Override
+        public List<String> findCategories() {
+            return List.of();
+        }
+
+        @Override
         public Product save(Product product) {
             products.removeIf(existing -> existing.getId().equals(product.getId()));
             products.add(product);
