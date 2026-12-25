@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Run all tests on PostgreSQL
+        run: mvn -B --no-transfer-progress clean verify
+        env:
+          TEST_DB_URL: jdbc:tc:postgresql:16:///inventory?TC_DAEMON=true

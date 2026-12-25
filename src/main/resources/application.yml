@@ -5,13 +5,15 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/inventory_db}
     username: ${DB_USERNAME:inventory}
     password: ${DB_PASSWORD:inventory}
-    driver-class-name: org.postgresql.Driver
+  flyway:
+    # Databases from before Flyway are taken over as version 1 and upgraded from there
+    baseline-on-migrate: true
+    baseline-version: 1
   jpa:
     hibernate:
       ddl-auto: validate
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
     show-sql: true
 
