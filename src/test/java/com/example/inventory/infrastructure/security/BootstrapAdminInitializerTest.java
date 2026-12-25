@@ -35,7 +35,7 @@ class BootstrapAdminInitializerTest {
 
     @BeforeEach
     void startWithoutAccounts() {
-        accounts.deleteAll();
+        accounts.deleteAllInBatch(); // at once, not after the inserts below
     }
 
     @Test
