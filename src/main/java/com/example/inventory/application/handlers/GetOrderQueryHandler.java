@@ -15,8 +15,7 @@ public class GetOrderQueryHandler {
     }
 
     public OrderResponse handle(GetOrderQuery query) {
-        Order order = orderRepository.findById(query.orderId())
-                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + query.orderId()));
+        Order order = OrderAccess.load(orderRepository, query.orderId(), query.requester());
         return new OrderResponse(order.getId(), order.getCustomerId(), order.getStatus().name(),
                 order.getItems().stream()
                         .map(item -> item.unitPrice().amount().multiply(java.math.BigDecimal.valueOf(item.quantity())))

@@ -5,6 +5,8 @@ import java.util.Map;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.inventory.application.Requester;
 import com.example.inventory.application.commands.CancelOrderCommand;
 import com.example.inventory.application.commands.PlaceOrderCommand;
 import com.example.inventory.application.commands.ProcessPaymentCommand;
@@ -94,11 +97,13 @@ public class OrderController {
     @GetMapping("/orders/{id}")
     @Operation(summary = "Get one order", description = "Fetches an order by its identifier.")
     @ApiResponse(responseCode = "200", description = "Order found")
+    @ApiResponse(responseCode = "404", description = "No such order for this user",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     public ResponseEntity<com.example.inventory.web.dto.OrderResponse> getOrder(
             @Parameter(description = "Unique order identifier") @PathVariable("id") String id,
             Authentication authentication) {
-        OrderResponse orderResponse = getOrderQueryHandler.handle(new GetOrderQuery(id));
-        assertOwnership(orderMapper.toWebResponse(orderResponse), authentication);
+        OrderResponse orderResponse = getOrderQueryHandler.handle(new GetOrderQuery(id, requester(authentication)));
         return ResponseEntity.ok(orderMapper.toWebResponse(orderResponse));
     }
 
@@ -121,12 +126,14 @@ public class OrderController {
     @GetMapping("/orders/status/{orderId}")
     @Operation(summary = "Get order status", description = "Returns the current status of an order.")
     @ApiResponse(responseCode = "200", description = "Order status returned")
+    @ApiResponse(responseCode = "404", description = "No such order for this user",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     public ResponseEntity<Map<String, Object>> getOrderStatus(
             @Parameter(description = "Unique order identifier") @PathVariable("orderId") String orderId,
             Authentication authentication) {
         com.example.inventory.web.dto.OrderResponse orderResponse = orderMapper.toWebResponse(
-                getOrderQueryHandler.handle(new GetOrderQuery(orderId)));
-        assertOwnership(orderResponse, authentication);
+                getOrderQueryHandler.handle(new GetOrderQuery(orderId, requester(authentication))));
         Map<String, Object> payload = new java.util.LinkedHashMap<>();
         payload.put("orderId", orderId);
         payload.put("status", orderResponse.status());
@@ -137,22 +144,28 @@ public class OrderController {
     @PostMapping("/orders/{id}/payment")
     @Operation(summary = "Process payment for an order", description = "Transitions a pending order to a paid state.")
     @ApiResponse(responseCode = "200", description = "Payment processed")
+    @ApiResponse(responseCode = "404", description = "No such order for this user",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     public ResponseEntity<com.example.inventory.web.dto.OrderResponse> processPayment(
             @Parameter(description = "Unique order identifier") @PathVariable("id") String id,
             Authentication authentication) {
-        OrderResponse orderResponse = processPaymentCommandHandler.handle(new ProcessPaymentCommand(id));
-        assertOwnership(orderMapper.toWebResponse(orderResponse), authentication);
+        OrderResponse orderResponse = processPaymentCommandHandler
+                .handle(new ProcessPaymentCommand(id, requester(authentication)));
         return ResponseEntity.ok(orderMapper.toWebResponse(orderResponse));
     }
 
     @PostMapping("/orders/{id}/cancel")
     @Operation(summary = "Cancel an order", description = "Cancels an order when allowed by the domain lifecycle.")
     @ApiResponse(responseCode = "200", description = "Order cancelled")
+    @ApiResponse(responseCode = "404", description = "No such order for this user",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     public ResponseEntity<com.example.inventory.web.dto.OrderResponse> cancelOrder(
             @Parameter(description = "Unique order identifier") @PathVariable("id") String id,
             Authentication authentication) {
-        OrderResponse orderResponse = cancelOrderCommandHandler.handle(new CancelOrderCommand(id));
-        assertOwnership(orderMapper.toWebResponse(orderResponse), authentication);
+        OrderResponse orderResponse = cancelOrderCommandHandler
+                .handle(new CancelOrderCommand(id, requester(authentication)));
         return ResponseEntity.ok(orderMapper.toWebResponse(orderResponse));
     }
 
@@ -209,14 +222,7 @@ public class OrderController {
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
     }
 
-    private void assertOwnership(com.example.inventory.web.dto.OrderResponse response, Authentication authentication) {
-        if (isAdmin(authentication)) {
-            return;
-        }
-        String principalName = authentication != null ? authentication.getName() : null;
-        if (principalName == null || !response.customerId().equals(principalName)) {
-            throw new com.example.inventory.application.ResourceNotFoundException(
-                    "Order not found: " + response.id());
-        }
+    private Requester requester(Authentication authentication) {
+        return new Requester(authentication != null ? authentication.getName() : null, isAdmin(authentication));
     }
 }

@@ -1,4 +1,6 @@
 package com.example.inventory.application.commands;
 
-public record CancelOrderCommand(String orderId) {
+import com.example.inventory.application.Requester;
+
+public record CancelOrderCommand(String orderId, Requester requester) {
 }
