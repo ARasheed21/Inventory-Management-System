@@ -54,6 +54,9 @@ public class BootstrapAdminInitializer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         if (accountRepository.existsAdmin()) {
+            if (!username.isBlank()) {
+                log.warn("BOOTSTRAP_ADMIN_* is set but ignored, because an admin account already exists.");
+            }
             return;
         }
         if (Stream.of(username, email, password).allMatch(String::isBlank)) {

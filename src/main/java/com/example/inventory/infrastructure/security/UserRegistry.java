@@ -1,5 +1,6 @@
 package com.example.inventory.infrastructure.security;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,9 +34,15 @@ public class UserRegistry {
         return accountRepository.findByUsername(username).map(this::toRegisteredUser);
     }
 
+    /** Ignores case, look-alike characters and visible or invisible spaces. */
+    private static boolean looksLikeBackgroundAuthor(String username) {
+        String visible = Normalizer.normalize(username, Normalizer.Form.NFKC).replaceAll("[\\p{Z}\\p{C}]", "");
+        return AuditRevisionListener.BACKGROUND_AUTHOR.equalsIgnoreCase(visible);
+    }
+
     /** Also true for the name the audit trail uses for background jobs, so nobody can pose as one. */
     public boolean existsByUsernameOrEmail(String username, String email) {
-        return AuditRevisionListener.BACKGROUND_AUTHOR.equalsIgnoreCase(username.trim())
+        return looksLikeBackgroundAuthor(username)
                 || accountRepository.existsByUsernameIgnoreCase(username)
                 || accountRepository.existsByEmailIgnoreCase(email);
     }

@@ -147,7 +147,8 @@ class RegistrationIntegrationTest {
 
     @Test
     void shouldRejectTheNameTheAuditTrailUsesForBackgroundJobs() throws Exception {
-        for (String username : new String[] { "system", "SYSTEM", " system " }) {
+        for (String username : new String[] { "system", "SYSTEM", " system ", "system\u2003", "sys\u200Btem",
+                "\uFF53ystem" }) {
             mockMvc.perform(post("/auth/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""

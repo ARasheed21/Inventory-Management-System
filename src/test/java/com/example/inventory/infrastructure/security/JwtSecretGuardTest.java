@@ -1,9 +1,11 @@
 package com.example.inventory.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.mock.env.MockEnvironment;
 
 class JwtSecretGuardTest {
 
@@ -16,6 +18,14 @@ class JwtSecretGuardTest {
                 "jwt.secret=change-me-please",
                 "spring.profiles.active=prod")
                 .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void refusesBeforeTheWebServerCanOpenItsPort() {
+        MockEnvironment noProfile = new MockEnvironment();
+
+        assertThatThrownBy(() -> new JwtSecretGuard("change-me-please", noProfile))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

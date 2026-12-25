@@ -1,6 +1,7 @@
 package com.example.inventory.infrastructure.security;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.boot.ApplicationArguments;
@@ -17,6 +18,12 @@ import com.example.inventory.infrastructure.persistence.jpa.AccountJpaEntityRepo
 @Profile(DevelopmentProfiles.EXPRESSION)
 public class DevelopmentAccountSeeder implements ApplicationRunner {
 
+    /** Demo username, which is also its password, to role. */
+    static final Map<String, String> DEMO_ROLES = Map.of(
+            "admin", "ADMIN",
+            "warehouse", "WAREHOUSE",
+            "customer", "CUSTOMER");
+
     private final AccountJpaEntityRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -30,9 +37,7 @@ public class DevelopmentAccountSeeder implements ApplicationRunner {
         if (accountRepository.count() > 0) {
             return;
         }
-        seed("admin", "ADMIN");
-        seed("warehouse", "WAREHOUSE");
-        seed("customer", "CUSTOMER");
+        DEMO_ROLES.forEach(this::seed);
     }
 
     private void seed(String username, String role) {

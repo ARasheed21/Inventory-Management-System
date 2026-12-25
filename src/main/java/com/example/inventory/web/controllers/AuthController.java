@@ -126,7 +126,8 @@ public class AuthController {
             var jwt = jwtService.decodeRefreshToken(request.refreshToken());
             String username = jwt.getSubject();
             var user = userRegistry.findByUsername(username);
-            if (user.isEmpty()) {
+            // The username may have been deleted and registered again: the token belongs to the old account.
+            if (user.isEmpty() || !user.get().id().equals(jwt.getClaimAsString("userId"))) {
                 return unauthorized("/auth/refresh", "Invalid refresh token");
             }
             return ResponseEntity.ok(jwtService.generateTokens(user.get()));
