@@ -1,6 +1,6 @@
 # Fix before any users: design
 
-Status: proposed, waiting for approval. Date: 2026-12-25.
+Status: approved by Ahmed on 2026-12-25. Date: 2026-12-25.
 
 ## Intent
 
