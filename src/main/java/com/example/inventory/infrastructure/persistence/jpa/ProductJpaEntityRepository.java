@@ -1,5 +1,6 @@
 package com.example.inventory.infrastructure.persistence.jpa;
 
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -17,4 +18,8 @@ public interface ProductJpaEntityRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM ProductJpaEntity p WHERE p.externalId = :externalId")
     Optional<ProductJpaEntity> findByExternalIdForUpdate(@Param("externalId") String externalId);
+
+    @Query("SELECT MIN(p.category) FROM ProductJpaEntity p WHERE TRIM(p.category) <> '' "
+            + "GROUP BY LOWER(p.category) ORDER BY LOWER(p.category)")
+    List<String> findCategories();
 }

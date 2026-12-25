@@ -6,7 +6,7 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 
 - **Authentication** — `POST /auth/register` (self-service signup returning tokens), `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` returning JWT access + refresh tokens (HS256 by default, RS256 optional). Tokens carry `userId`, `email`, and `ROLE_`-prefixed `roles`. Accounts are persisted in the database with BCrypt-hashed passwords. A refresh token works once, and logging out ends that login on the server; the access token still works until it expires (at most 15 minutes).
 - **Security hardening** — password policy on registration (min 8 chars, letter + digit), per-username login rate limiting (returns `429 Too Many Requests` after repeated failures), and a startup guard that refuses to boot with the default `jwt.secret` outside the development profiles.
-- **Product catalog** — paginated, searchable, category-filterable browsing (`GET /api/products`) and product details (`GET /api/products/{id}`). Admin-only create/update via `/api/inventory/products`, with every stock change captured in an Envers audit trail. Products show `quantityInStock` and `quantityAvailable` (not reserved). An update that sends the product's `version` is refused with `409` if the product changed since.
+- **Product catalog** — paginated, searchable, category-filterable browsing (`GET /api/products`), the list of categories (`GET /api/products/categories`) and product details (`GET /api/products/{id}`). Admin-only create/update via `/api/inventory/products`, with every stock change captured in an Envers audit trail. Products show `quantityInStock` and `quantityAvailable` (not reserved). An update that sends the product's `version` is refused with `409` if the product changed since.
 - **Shopping cart** — CRUD under `/api/cart`, scoped to the authenticated customer.
 - **Orders** — place orders with a delivery address, pay, cancel, query status/history. Placing reserves the units, paying takes them out of stock, and cancelling or timing out gives them back. Ordering more than is available returns `409`, and concurrent orders cannot oversell. Customers can only see and act on their own orders; server derives ownership from the JWT. Responses show the address and the items as they were when the order was placed. `GET /api/orders` returns pages (`page`, `size`), newest first.
 - **Warehouse fulfillment** — `POST /api/orders/{id}/ship` and `POST /api/orders/{id}/deliver` (WAREHOUSE/ADMIN only) drive orders through PAID → SHIPPED → DELIVERED; invalid transitions return `409`. `GET /api/fulfillment/orders` returns pages of the PAID and SHIPPED orders, oldest first; DELIVERED orders need `status=DELIVERED`.
@@ -356,7 +356,7 @@ Notes:
 
 ## Run the tests
 
-Full suite (302 tests, uses H2 automatically):
+Full suite (307 tests, uses H2 automatically):
 
 ```bash
 mvn test
@@ -396,7 +396,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (302 tests)
+- `src/test/java` — unit and integration tests (307 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)

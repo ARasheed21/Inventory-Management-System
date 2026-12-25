@@ -18,6 +18,9 @@ public interface ProductRepository {
 
     SearchResult search(String searchTerm, String category, int page, int size);
 
+    /** The categories in use, alphabetically. Spellings that differ only in case count as one. */
+    List<String> findCategories();
+
     Product save(Product product);
 
     record SearchResult(List<Product> products, long total, int page, int size) {

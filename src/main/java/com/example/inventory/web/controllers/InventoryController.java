@@ -27,6 +27,7 @@ import com.example.inventory.application.dto.ProductResponse;
 import com.example.inventory.application.handlers.CreateProductCommandHandler;
 import com.example.inventory.application.handlers.GetInventoryQueryHandler;
 import com.example.inventory.application.handlers.GetProductQueryHandler;
+import com.example.inventory.application.handlers.ListCategoriesQueryHandler;
 import com.example.inventory.application.handlers.ListProductsQueryHandler;
 import com.example.inventory.application.handlers.UpdateProductCommandHandler;
 import com.example.inventory.application.queries.GetInventoryQuery;
@@ -46,6 +47,7 @@ public class InventoryController {
     private final CreateProductCommandHandler createProductCommandHandler;
     private final UpdateProductCommandHandler updateProductCommandHandler;
     private final ListProductsQueryHandler listProductsQueryHandler;
+    private final ListCategoriesQueryHandler listCategoriesQueryHandler;
     private final com.example.inventory.application.handlers.GetReservedInventoryQueryHandler getReservedInventoryQueryHandler;
     private final ProductMapper productMapper;
 
@@ -54,6 +56,7 @@ public class InventoryController {
             CreateProductCommandHandler createProductCommandHandler,
             UpdateProductCommandHandler updateProductCommandHandler,
             ListProductsQueryHandler listProductsQueryHandler,
+            ListCategoriesQueryHandler listCategoriesQueryHandler,
             com.example.inventory.application.handlers.GetReservedInventoryQueryHandler getReservedInventoryQueryHandler,
             ProductMapper productMapper) {
         this.getProductQueryHandler = getProductQueryHandler;
@@ -61,6 +64,7 @@ public class InventoryController {
         this.createProductCommandHandler = createProductCommandHandler;
         this.updateProductCommandHandler = updateProductCommandHandler;
         this.listProductsQueryHandler = listProductsQueryHandler;
+        this.listCategoriesQueryHandler = listCategoriesQueryHandler;
         this.getReservedInventoryQueryHandler = getReservedInventoryQueryHandler;
         this.productMapper = productMapper;
     }
@@ -99,6 +103,13 @@ public class InventoryController {
                 .map(productMapper::toWebResponse).toList();
         return ResponseEntity.ok(new com.example.inventory.web.dto.ProductListResponse(content, result.total(),
                 result.page(), result.size()));
+    }
+
+    @GetMapping("/products/categories")
+    @Operation(summary = "List product categories", description = "Returns every category that has a product, in alphabetical order and once each, for the category filter of the product list.")
+    @ApiResponse(responseCode = "200", description = "Categories returned")
+    public ResponseEntity<List<String>> listCategories() {
+        return ResponseEntity.ok(listCategoriesQueryHandler.handle());
     }
 
     @GetMapping("/products/{id}")

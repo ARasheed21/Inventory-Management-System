@@ -44,6 +44,9 @@ All notable changes to this project will be documented in this file.
 - `PAID` and `CANCELLED` are pushed to `/topic/orders/{id}`. All order messages are sent after the change is saved.
 - Existing databases are upgraded at startup (see Build and database).
 
+### Catalog
+- Product pages sort by name and then by id. Products with the same name were repeated or skipped between pages before.
+
 ### Orders and login
 - Orders carry a delivery address and show their items, with the product name and price of the moment they were placed.
 - `POST /auth/logout` ends a login on the server. A refresh token works once, and using an old one again ends that login. The previous token is accepted for 30 more seconds, so a lost answer does not log anyone out.
@@ -70,6 +73,7 @@ All notable changes to this project will be documented in this file.
 - Starting without a profile needs `JWT_SECRET` and creates no demo accounts.
 
 ### Added
+- `GET /products/categories` lists every category in use once, for the category filter of the customer app.
 - Completed the web API and OpenAPI transport boundary for order management.
 - Added controller integration coverage for API contracts and security posture.
 - Added a deterministic end-to-end order lifecycle regression test.
