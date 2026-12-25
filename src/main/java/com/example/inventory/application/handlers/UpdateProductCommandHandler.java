@@ -2,6 +2,7 @@ package com.example.inventory.application.handlers;
 
 import org.springframework.stereotype.Component;
 
+import com.example.inventory.application.RetryingTransaction;
 import com.example.inventory.application.commands.UpdateProductCommand;
 import com.example.inventory.application.dto.ProductResponse;
 import com.example.inventory.application.dto.UpdateProductRequest;
@@ -12,24 +13,32 @@ import com.example.inventory.domain.valueobjects.Money;
 @Component
 public class UpdateProductCommandHandler {
     private final ProductRepository productRepository;
+    private final RetryingTransaction transaction;
 
-    public UpdateProductCommandHandler(ProductRepository productRepository) {
+    public UpdateProductCommandHandler(ProductRepository productRepository, RetryingTransaction transaction) {
         this.productRepository = productRepository;
+        this.transaction = transaction;
     }
 
     public ProductResponse handle(UpdateProductCommand command) {
         UpdateProductRequest request = command.request();
         validateRequest(request);
-        Product existing = productRepository.findById(command.productId())
-                .orElseThrow(() -> new IllegalArgumentException("Product not found: " + command.productId()));
+        return transaction.execute(() -> update(command.productId(), request));
+    }
 
-        Product updated = new Product(existing.getId(), request.name(), request.description(),
-                Money.of(request.price(), request.currency()), request.quantityInStock(), existing.getVersion(),
+    private ProductResponse update(String productId, UpdateProductRequest request) {
+        Product existing = productRepository.findByIdForUpdate(productId)
+                .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId));
+        if (request.version() != null && request.version() != existing.getVersion()) {
+            throw new IllegalStateException("Product was changed since it was loaded. Reload it and try again: "
+                    + productId);
+        }
+
+        Product updated = existing.withDetails(request.name(), request.description(),
+                Money.of(request.price(), request.currency()), request.quantityInStock(),
                 request.category() != null ? request.category() : existing.getCategory());
         Product saved = productRepository.save(updated);
-        return new ProductResponse(saved.getId(), saved.getName(), saved.getDescription(),
-                saved.getPrice().amount().toPlainString(), saved.getPrice().currency(), saved.getQuantityInStock(),
-                saved.getCategory());
+        return ProductResponse.from(saved);
     }
 
     private void validateRequest(UpdateProductRequest request) {

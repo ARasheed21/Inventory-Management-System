@@ -26,9 +26,7 @@ public class CreateProductCommandHandler {
         Product product = new Product(id, request.name(), request.description(),
                 Money.of(request.price(), request.currency()), request.quantityInStock(), 0L, request.category());
         Product saved = productRepository.save(product);
-        return new ProductResponse(saved.getId(), saved.getName(), saved.getDescription(),
-                saved.getPrice().amount().toPlainString(), saved.getPrice().currency(), saved.getQuantityInStock(),
-                saved.getCategory());
+        return ProductResponse.from(saved);
     }
 
     private void validateRequest(CreateProductRequest request) {

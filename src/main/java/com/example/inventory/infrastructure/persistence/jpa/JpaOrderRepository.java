@@ -2,16 +2,21 @@ package com.example.inventory.infrastructure.persistence.jpa;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.inventory.domain.entities.Order;
 import com.example.inventory.domain.repositories.OrderRepository;
+import com.example.inventory.domain.valueobjects.OrderStatus;
 
 @Repository
 public class JpaOrderRepository implements OrderRepository {
@@ -30,28 +35,51 @@ public class JpaOrderRepository implements OrderRepository {
     @Transactional
     public Order save(Order order) {
         OrderJpaEntity entity = orderJpaEntityRepository.findByExternalId(order.getId()).orElse(null);
-        OrderJpaEntity mappedEntity = orderJpaMapper.toEntity(order);
-
         if (entity == null) {
-            OrderJpaEntity persisted = orderJpaEntityRepository.saveAndFlush(mappedEntity);
-            return orderJpaMapper.toDomain(persisted);
+            return orderJpaMapper.toDomain(
+                    orderJpaEntityRepository.saveAndFlush(orderJpaMapper.toEntity(order)));
+        }
+        copyChanges(order, entity);
+        return orderJpaMapper.toDomain(orderJpaEntityRepository.saveAndFlush(entity));
+    }
+
+    @Override
+    @Transactional
+    public void saveAll(List<Order> orders) {
+        Map<String, OrderJpaEntity> entities = findEntities(orders.stream().map(Order::getId).toList()).stream()
+                .collect(Collectors.toMap(OrderJpaEntity::getExternalId, Function.identity()));
+        orders.forEach(order -> copyChanges(order, entities.get(order.getId())));
+        entityManager.flush();
+    }
+
+    private static void copyChanges(Order order, OrderJpaEntity entity) {
+        if (entity == null || entity.getVersion() != order.getVersion()) {
+            throw new ObjectOptimisticLockingFailureException(OrderJpaEntity.class, order.getId());
         }
 
-        entity.setStatus(mappedEntity.getStatus());
-        entity.setUpdatedAt(mappedEntity.getUpdatedAt());
-        entity.setItems(mappedEntity.getItems());
-        entity.setReservedUntil(mappedEntity.getReservedUntil());
-        entity.setTotalAmount(mappedEntity.getTotalAmount());
-        entity.setCurrency(mappedEntity.getCurrency());
-        entity.setCustomerId(mappedEntity.getCustomerId());
-        entity.setCreatedAt(mappedEntity.getCreatedAt());
-        return orderJpaMapper.toDomain(orderJpaEntityRepository.saveAndFlush(entity));
+        // Everything else about an order is fixed when it is placed
+        entity.setStatus(order.getStatus().name());
+        entity.setUpdatedAt(order.getUpdatedAt());
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<Order> findById(String id) {
         return orderJpaEntityRepository.findByExternalId(id).map(orderJpaMapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> findByIds(List<String> ids) {
+        return findEntities(ids).stream().map(orderJpaMapper::toDomain).toList();
+    }
+
+    private List<OrderJpaEntity> findEntities(List<String> ids) {
+        return entityManager.createQuery(
+                "SELECT DISTINCT o FROM OrderJpaEntity o LEFT JOIN FETCH o.items WHERE o.externalId IN :ids",
+                OrderJpaEntity.class)
+                .setParameter("ids", ids)
+                .getResultList();
     }
 
     @Override
@@ -70,34 +98,15 @@ public class JpaOrderRepository implements OrderRepository {
     }
 
     @Override
-    @Transactional
-    public List<Order> cancelExpiredPendingOrders(Instant now) {
-        List<OrderJpaEntity> expired = entityManager.createQuery(
-                "SELECT o FROM OrderJpaEntity o WHERE o.status = :pendingStatus AND o.reservedUntil < :now",
-                OrderJpaEntity.class)
-                .setParameter("pendingStatus", com.example.inventory.domain.valueobjects.OrderStatus.PENDING.name())
+    @Transactional(readOnly = true)
+    public List<String> findExpiredPendingOrderIds(Instant now) {
+        return entityManager.createQuery(
+                "SELECT o.externalId FROM OrderJpaEntity o "
+                        + "WHERE o.status = :pendingStatus AND o.reservedUntil < :now ORDER BY o.reservedUntil",
+                String.class)
+                .setParameter("pendingStatus", OrderStatus.PENDING.name())
                 .setParameter("now", now)
                 .getResultList();
-        for (OrderJpaEntity entity : expired) {
-            entity.setStatus(com.example.inventory.domain.valueobjects.OrderStatus.CANCELLED.name());
-            entity.setUpdatedAt(now);
-        }
-        return expired.stream().map(orderJpaMapper::toDomain).toList();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public java.util.Map<String, Integer> findReservedQuantitiesByProduct() {
-        List<Object[]> rows = entityManager.createQuery(
-                "SELECT i.productId, SUM(i.quantity) FROM OrderJpaEntity o JOIN o.items i "
-                        + "WHERE o.status = :pendingStatus GROUP BY i.productId", Object[].class)
-                .setParameter("pendingStatus", com.example.inventory.domain.valueobjects.OrderStatus.PENDING.name())
-                .getResultList();
-        java.util.Map<String, Integer> reserved = new java.util.HashMap<>();
-        for (Object[] row : rows) {
-            reserved.put((String) row[0], ((Number) row[1]).intValue());
-        }
-        return reserved;
     }
 
     @Override

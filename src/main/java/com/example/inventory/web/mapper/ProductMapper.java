@@ -28,7 +28,8 @@ public class ProductMapper {
                         request.price(),
                         request.currency(),
                         request.quantityInStock(),
-                        request.category()));
+                        request.category(),
+                        request.version()));
     }
 
     public com.example.inventory.web.dto.ProductResponse toWebResponse(ProductResponse response) {
@@ -39,6 +40,8 @@ public class ProductMapper {
                 response.price(),
                 response.currency(),
                 response.quantityInStock(),
-                response.category());
+                response.quantityAvailable(),
+                response.category(),
+                response.version());
     }
 }

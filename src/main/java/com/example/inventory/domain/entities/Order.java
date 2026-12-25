@@ -26,6 +26,7 @@ public class Order {
     private Instant createdAt;
     private Instant updatedAt;
     private Instant reservedUntil;
+    private long version;
     private final List<DomainEvent> domainEvents = new ArrayList<>();
 
     public Order(String id, String customerId, List<OrderItem> items, Address shippingAddress) {
@@ -68,6 +69,18 @@ public class Order {
                 new Address("Default Street", "Default City", "Default State", "00000", "US"), createdAt);
     }
 
+    /** Rebuilds a stored order. Nothing has happened to it, so it raises no events. */
+    public static Order restore(String id, String customerId, List<OrderItem> items, Address shippingAddress,
+            OrderStatus status, Instant createdAt, Instant updatedAt, Instant reservedUntil, long version) {
+        Order order = new Order(id, customerId, items, shippingAddress, createdAt);
+        order.status = status;
+        order.updatedAt = updatedAt;
+        order.reservedUntil = reservedUntil;
+        order.version = version;
+        order.clearDomainEvents();
+        return order;
+    }
+
     public void pay() {
         markPaid();
     }
@@ -106,7 +119,7 @@ public class Order {
         }
         this.status = OrderStatus.CANCELLED;
         this.updatedAt = Instant.now();
-        this.domainEvents.add(new ReservationExpiredEvent(id, this.updatedAt));
+        this.domainEvents.add(new ReservationExpiredEvent(id, customerId, this.updatedAt));
     }
 
     public boolean isReservationExpired(Instant now) {
@@ -149,6 +162,11 @@ public class Order {
 
     public Instant getReservedUntil() {
         return reservedUntil;
+    }
+
+    /** The version this order was read with. Saving fails when the stored order has moved on. */
+    public long getVersion() {
+        return version;
     }
 
     public List<DomainEvent> getDomainEvents() {

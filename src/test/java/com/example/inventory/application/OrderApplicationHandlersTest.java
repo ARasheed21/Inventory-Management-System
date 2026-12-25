@@ -12,6 +12,7 @@ import com.example.inventory.application.handlers.GetInventoryQueryHandler;
 import com.example.inventory.application.handlers.GetOrderQueryHandler;
 import com.example.inventory.application.handlers.PlaceOrderCommandHandler;
 import com.example.inventory.application.handlers.ProcessPaymentCommandHandler;
+import com.example.inventory.application.ports.DomainEventPublisher;
 import com.example.inventory.application.queries.GetInventoryQuery;
 import com.example.inventory.application.queries.GetOrderQuery;
 import com.example.inventory.domain.entities.Order;
@@ -24,6 +25,7 @@ import com.example.inventory.domain.valueobjects.OrderStatus;
 import com.example.inventory.domain.valueobjects.SKU;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -33,14 +35,18 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
 
 class OrderApplicationHandlersTest {
+
+    private final RetryingTransaction transaction = new RetryingTransaction(mock(PlatformTransactionManager.class));
+    private final DomainEventPublisher eventPublisher = Order::clearDomainEvents;
 
     @Test
     void shouldCreatePendingOrderFromPlaceOrderCommand() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
-        PlaceOrderCommandHandler handler = new PlaceOrderCommandHandler(orderRepository, productRepository);
+        PlaceOrderCommandHandler handler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction, eventPublisher);
 
         CreateOrderRequest request = new CreateOrderRequest(
                 "customer-1",
@@ -58,9 +64,9 @@ class OrderApplicationHandlersTest {
     void shouldMarkOrderAsPaid() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
-        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository);
+        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction, eventPublisher);
         ProcessPaymentCommandHandler paymentHandler = new ProcessPaymentCommandHandler(orderRepository,
-                (orderId, customerId, reason) -> {
+                productRepository, transaction, eventPublisher, (orderId, customerId, reason) -> {
                 });
 
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
@@ -75,8 +81,8 @@ class OrderApplicationHandlersTest {
     void shouldCancelPendingOrder() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
-        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository);
-        CancelOrderCommandHandler cancelHandler = new CancelOrderCommandHandler(orderRepository);
+        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction, eventPublisher);
+        CancelOrderCommandHandler cancelHandler = new CancelOrderCommandHandler(orderRepository, productRepository, transaction, eventPublisher);
 
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)))));
@@ -89,7 +95,7 @@ class OrderApplicationHandlersTest {
     void shouldQueryOrderAndInventory() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
-        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository);
+        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction, eventPublisher);
         GetOrderQueryHandler getOrderHandler = new GetOrderQueryHandler(orderRepository);
         GetInventoryQueryHandler inventoryHandler = new GetInventoryQueryHandler(productRepository);
 
@@ -110,9 +116,9 @@ class OrderApplicationHandlersTest {
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
         productRepository.products.clear();
         productRepository.products.add(new Product("product-1", "Widget", "desc", new Money("10.00", "USD"), 0, 1));
-        PlaceOrderCommandHandler handler = new PlaceOrderCommandHandler(orderRepository, productRepository);
+        PlaceOrderCommandHandler handler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction, eventPublisher);
 
-        assertThrows(IllegalArgumentException.class, () -> handler.handle(new PlaceOrderCommand(
+        assertThrows(IllegalStateException.class, () -> handler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1))))));
     }
 
@@ -122,9 +128,10 @@ class OrderApplicationHandlersTest {
         orderRepository.save(Order.create("order-expired", "owner",
                 List.of(new OrderItem("product-1", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
                 Instant.now().minusSeconds(60 * 60)));
+        InMemoryProductRepository productRepository = new InMemoryProductRepository();
         List<String> notified = new ArrayList<>();
         ProcessPaymentCommandHandler handler = new ProcessPaymentCommandHandler(orderRepository,
-                (orderId, customerId, reason) -> notified.add(customerId));
+                productRepository, transaction, eventPublisher, (orderId, customerId, reason) -> notified.add(customerId));
 
         assertThrows(ResourceNotFoundException.class, () -> handler.handle(
                 new ProcessPaymentCommand("order-expired", new Requester("stranger", false))));
@@ -159,6 +166,16 @@ class OrderApplicationHandlersTest {
         }
 
         @Override
+        public void saveAll(List<Order> orders) {
+            orders.forEach(this::save);
+        }
+
+        @Override
+        public List<Order> findByIds(List<String> ids) {
+            return savedOrders.stream().filter(order -> ids.contains(order.getId())).toList();
+        }
+
+        @Override
         public List<Order> findAll() {
             return List.copyOf(savedOrders);
         }
@@ -169,27 +186,8 @@ class OrderApplicationHandlersTest {
         }
 
         @Override
-        public List<Order> cancelExpiredPendingOrders(Instant now) {
-            List<Order> cancelled = new ArrayList<>();
-            for (Order order : savedOrders) {
-                if (order.getStatus() == OrderStatus.PENDING && order.isReservationExpired(now)) {
-                    order.cancel();
-                    cancelled.add(order);
-                }
-            }
-            return cancelled;
-        }
-
-        @Override
-        public java.util.Map<String, Integer> findReservedQuantitiesByProduct() {
-            java.util.Map<String, Integer> reserved = new java.util.HashMap<>();
-            for (Order order : savedOrders) {
-                if (order.getStatus() == OrderStatus.PENDING) {
-                    order.getItems().forEach(item -> reserved.merge(item.productId(), item.quantity(),
-                            Integer::sum));
-                }
-            }
-            return reserved;
+        public List<String> findExpiredPendingOrderIds(Instant now) {
+            return savedOrders.stream().filter(order -> order.isReservationExpired(now)).map(Order::getId).toList();
         }
 
         @Override
@@ -205,6 +203,11 @@ class OrderApplicationHandlersTest {
         @Override
         public Optional<Product> findById(String id) {
             return products.stream().filter(product -> product.getId().equals(id)).findFirst();
+        }
+
+        @Override
+        public Optional<Product> findByIdForUpdate(String id) {
+            return findById(id);
         }
 
         @Override

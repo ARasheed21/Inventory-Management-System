@@ -111,6 +111,7 @@ public class AuditHistoryController {
             snapshot.put("price", product.getPrice());
             snapshot.put("currency", product.getCurrency());
             snapshot.put("quantityInStock", product.getQuantityInStock());
+            snapshot.put("quantityReserved", product.getQuantityReserved());
             snapshot.put("category", product.getCategory());
         } else if (entity instanceof OrderJpaEntity order) {
             snapshot.put("id", order.getExternalId());

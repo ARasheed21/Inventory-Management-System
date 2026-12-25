@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS products (
     price DECIMAL(19,2) NOT NULL,
     currency VARCHAR(255) NOT NULL,
     quantity_in_stock INTEGER NOT NULL,
+    quantity_reserved INTEGER DEFAULT 0 NOT NULL,
     category VARCHAR(255),
     version BIGINT NOT NULL
 );
@@ -53,6 +54,7 @@ CREATE TABLE IF NOT EXISTS products_aud (
     name VARCHAR(255),
     price DECIMAL(19,2),
     quantity_in_stock INTEGER,
+    quantity_reserved INTEGER,
     version BIGINT,
     PRIMARY KEY (id, rev)
 );

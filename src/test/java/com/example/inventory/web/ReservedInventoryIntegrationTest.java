@@ -38,8 +38,9 @@ class ReservedInventoryIntegrationTest {
         mockMvc.perform(get("/api/inventory/reserved")
                 .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].quantityInStock").value(7))
                 .andExpect(jsonPath("$[0].quantityReserved").value(0))
-                .andExpect(jsonPath("$[0].quantityAvailable").value(10));
+                .andExpect(jsonPath("$[0].quantityAvailable").value(7));
     }
 
     @Test

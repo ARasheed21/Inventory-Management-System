@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.envers.Audited;
 
 @Entity
@@ -38,6 +39,11 @@ public class ProductJpaEntity {
 
     @Column(name = "quantity_in_stock", nullable = false)
     private Integer quantityInStock;
+
+    /** The default lets the dev profile add this column to a table that already has rows. */
+    @ColumnDefault("0")
+    @Column(name = "quantity_reserved", nullable = false)
+    private Integer quantityReserved = 0;
 
     @Version
     @Column(name = "version", nullable = false)
@@ -116,6 +122,14 @@ public class ProductJpaEntity {
 
     public void setQuantityInStock(Integer quantityInStock) {
         this.quantityInStock = quantityInStock;
+    }
+
+    public Integer getQuantityReserved() {
+        return quantityReserved;
+    }
+
+    public void setQuantityReserved(Integer quantityReserved) {
+        this.quantityReserved = quantityReserved;
     }
 
     public Long getVersion() {

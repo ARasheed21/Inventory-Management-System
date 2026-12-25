@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.example.inventory.domain.entities.Order;
@@ -89,6 +90,52 @@ class JpaPersistenceIntegrationTest {
         assertEquals("Laptop", reloaded.getName());
         assertEquals(10, reloaded.getQuantityInStock());
         assertEquals(new BigDecimal("1999.99"), reloaded.getPrice().amount());
+    }
+
+    @Test
+    void savingAnOrderReadBeforeAnotherChangeIsRefused() {
+        orderRepository.save(pendingOrder("order-stale"));
+        Order paid = orderRepository.findById("order-stale").orElseThrow();
+        Order cancelled = orderRepository.findById("order-stale").orElseThrow();
+        paid.pay();
+        cancelled.cancel();
+
+        orderRepository.save(paid);
+
+        assertThrows(OptimisticLockingFailureException.class, () -> orderRepository.save(cancelled));
+        assertEquals(OrderStatus.PAID, orderRepository.findById("order-stale").orElseThrow().getStatus());
+    }
+
+    @Test
+    void savingAProductReadBeforeAnotherChangeIsRefused() {
+        productRepository.save(new Product("product-stale", "Lamp", "A lamp", Money.of("10.00", "USD"), 10, 0L));
+        Product read = productRepository.findById("product-stale").orElseThrow();
+
+        Product saved = productRepository.save(read.reserve(3));
+
+        assertThrows(OptimisticLockingFailureException.class, () -> productRepository.save(read.reserve(8)));
+        assertEquals(3, productRepository.findById("product-stale").orElseThrow().getQuantityReserved());
+        assertEquals(read.getVersion() + 1, saved.getVersion());
+    }
+
+    @Test
+    void loadingAnOrderRestoresItsTimesAndRaisesNoEvents() {
+        Order order = pendingOrder("order-restored");
+        order.pay();
+        orderRepository.save(order);
+
+        Order reloaded = orderRepository.findById("order-restored").orElseThrow();
+
+        assertEquals(List.of(), reloaded.getDomainEvents());
+        assertEquals(order.getCreatedAt(), reloaded.getCreatedAt());
+        assertEquals(order.getUpdatedAt(), reloaded.getUpdatedAt());
+        assertEquals(order.getReservedUntil(), reloaded.getReservedUntil());
+    }
+
+    private static Order pendingOrder(String id) {
+        return Order.create(id, "customer-1",
+                List.of(new OrderItem("product-1", 1, Money.of("5.00", "USD"), SKU.of("SKU-1"))),
+                Instant.parse("2026-01-02T10:00:00Z"));
     }
 
     @Test

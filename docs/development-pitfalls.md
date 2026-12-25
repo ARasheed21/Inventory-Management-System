@@ -89,7 +89,14 @@
   RevisionType}` — NOT `List<Object>`. Wrong cast throws ClassCastException at request time,
   surfacing as an opaque 500.
 
-### 3.5 Architecture rules affecting placement
+### 3.5 Changing an order's status also moves stock
+- The reserved count on `products` must match the pending orders. Change a status only through a command
+  handler. Fixtures that insert a PENDING order must also set `quantity_reserved` on its products, or
+  cancelling and expiring it fails.
+- Read, decide and save inside one `RetryingTransaction.execute`. Setting `@Version` fields by hand on a
+  loaded entity does nothing; repositories compare versions in `save`.
+
+### 3.6 Architecture rules affecting placement
 - Hexagonal: application handlers depend on ports (`application/ports` interfaces), never on
   infrastructure services; adapters implement ports
   (see `PaymentFailureNotifier` -> `WebSocketPaymentFailureNotifier`).

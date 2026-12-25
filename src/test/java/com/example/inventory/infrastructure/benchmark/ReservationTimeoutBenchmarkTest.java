@@ -17,6 +17,7 @@ import org.springframework.test.context.jdbc.Sql;
 
 import com.example.inventory.domain.entities.Order;
 import com.example.inventory.domain.repositories.OrderRepository;
+import com.example.inventory.domain.repositories.ProductRepository;
 import com.example.inventory.domain.valueobjects.Money;
 import com.example.inventory.domain.valueobjects.OrderItem;
 import com.example.inventory.domain.valueobjects.OrderStatus;
@@ -29,6 +30,9 @@ class ReservationTimeoutBenchmarkTest {
 
     @Autowired
     private OrderRepository orderRepository;
+
+    @Autowired
+    private ProductRepository productRepository;
 
     @Autowired
     private ReservationTimeoutJob reservationTimeoutJob;
@@ -49,6 +53,7 @@ class ReservationTimeoutBenchmarkTest {
 
         List<Order> orders = orderRepository.findAll();
         assertEquals(1000, orders.size());
+        assertEquals(5000, productRepository.findById("SKU-001").orElseThrow().available());
         assertTrue(orders.stream().allMatch(order -> order.getStatus() == OrderStatus.CANCELLED));
     }
 }

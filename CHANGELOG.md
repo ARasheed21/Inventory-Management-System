@@ -37,10 +37,17 @@ All notable changes to this project will be documented in this file.
 - Audit history records the signed-in user instead of always `system`. Nobody can register as `system`.
 - The first admin on a real server is created from `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`.
 
+### Stock
+- Orders now move stock: placing reserves units, paying takes them out of stock, cancelling or timing out gives them back. Concurrent orders cannot oversell.
+- An order, its stock and its messages succeed or fail together. A change that collides with another one is repeated, and ends in 409 if it keeps colliding.
+- Product responses have `quantityAvailable` and `version`. Sending `version` in an update refuses the edit when the product changed since, and stock cannot drop below the reserved units.
+- `PAID` and `CANCELLED` are pushed to `/topic/orders/{id}`. All order messages are sent after the change is saved.
+- Existing databases need `docs/sql/2026-12-25-stock-reservations.sql` once.
+
 ### Breaking for clients
+- Ordering more than is available returns 409 instead of 400.
 - `GET /orders/{id}`, `GET /orders/status/{id}` and `POST /orders/{id}/cancel` return 404 instead of 400 for an order that does not exist.
 - `/topic/orders/{id}` was open to anyone. It now needs the owner's or a staff member's access token.
-- The WebSocket contract no longer lists a `PAID` push. It was documented but never sent.
 - Starting without a profile needs `JWT_SECRET` and creates no demo accounts.
 
 ### Added
@@ -48,7 +55,6 @@ All notable changes to this project will be documented in this file.
 - Added controller integration coverage for API contracts and security posture.
 - Added a deterministic end-to-end order lifecycle regression test.
 - Added a performance benchmark proof for pending-order timeout cancellation.
-- Added repository bulk cancellation support to improve timeout-job throughput.
 
 ### Changed
 - Aligned the release documentation package with the verified implementation baseline.

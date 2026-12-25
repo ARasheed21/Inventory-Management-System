@@ -4,6 +4,8 @@ import java.util.List;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -124,6 +126,9 @@ public class InventoryController {
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update product entry", description = "Updates product details and quantity.")
     @ApiResponse(responseCode = "200", description = "Product updated")
+    @ApiResponse(responseCode = "409", description = "The product changed since the given version, or the stock would drop below the reserved units",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     public ResponseEntity<com.example.inventory.web.dto.ProductResponse> updateProduct(@PathVariable String id,
             @Valid @RequestBody UpdateProductWebRequest request) {
         UpdateProductCommand command = productMapper.toUpdateCommand(id, request);

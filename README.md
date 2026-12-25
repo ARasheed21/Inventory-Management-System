@@ -6,9 +6,9 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 
 - **Authentication** — `POST /auth/register` (self-service signup returning tokens), `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` returning JWT access + refresh tokens (HS256 by default, RS256 optional). Tokens carry `userId`, `email`, and `ROLE_`-prefixed `roles`. Accounts are persisted in the database with BCrypt-hashed passwords.
 - **Security hardening** — password policy on registration (min 8 chars, letter + digit), per-username login rate limiting (returns `429 Too Many Requests` after repeated failures), and a startup guard that refuses to boot with the default `jwt.secret` outside the development profiles.
-- **Product catalog** — paginated, searchable, category-filterable browsing (`GET /api/products`) and product details (`GET /api/products/{id}`). Admin-only create/update via `/api/inventory/products`, with every stock change captured in an Envers audit trail.
+- **Product catalog** — paginated, searchable, category-filterable browsing (`GET /api/products`) and product details (`GET /api/products/{id}`). Admin-only create/update via `/api/inventory/products`, with every stock change captured in an Envers audit trail. Products show `quantityInStock` and `quantityAvailable` (not reserved). An update that sends the product's `version` is refused with `409` if the product changed since.
 - **Shopping cart** — CRUD under `/api/cart`, scoped to the authenticated customer.
-- **Orders** — place orders, pay, cancel, query status/history. Customers can only see and act on their own orders; server derives ownership from the JWT.
+- **Orders** — place orders, pay, cancel, query status/history. Placing reserves the units, paying takes them out of stock, and cancelling or timing out gives them back. Ordering more than is available returns `409`, and concurrent orders cannot oversell. Customers can only see and act on their own orders; server derives ownership from the JWT.
 - **Warehouse fulfillment** — `POST /api/orders/{id}/ship` and `POST /api/orders/{id}/deliver` (WAREHOUSE/ADMIN only) drive orders through PAID → SHIPPED → DELIVERED; invalid transitions return `409`.
 - **Reservation UX** — every order response carries a server-computed `reservationSecondsRemaining`; expired reservations cancel automatically and push `RESERVATION_EXPIRED` to the owner's WebSocket queue. Paying past the reservation window fails with `409` and pushes `PAYMENT_FAILED`.
 - **Audit history** — admin-only revision history for products and orders via `GET /api/admin/audit/products/{id}` and `GET /api/admin/audit/orders/{id}`.
@@ -89,6 +89,16 @@ Outside those profiles no demo accounts exist. Set `BOOTSTRAP_ADMIN_USERNAME`, `
 The base configuration only validates the database schema and does not create it. For an empty database, start once with the profiles `dev,prod`: that creates the tables without the demo accounts.
 
 > A database that was ever started with `dev` alone holds `admin/admin`, `warehouse/warehouse` and `customer/customer`. A real server refuses to start while one of them still has its demo password. Delete them (`DELETE FROM accounts WHERE username IN ('admin', 'warehouse', 'customer')`) and set a new `JWT_SECRET`, which also ends every session that was open with them.
+
+### Upgrading an existing PostgreSQL database
+
+Stock reservations need a new column, filled once from the orders that are still pending. Stop the application, then run [`docs/sql/2026-12-25-stock-reservations.sql`](docs/sql/2026-12-25-stock-reservations.sql). With the Docker database, in PowerShell:
+
+```powershell
+Get-Content docs/sql/2026-12-25-stock-reservations.sql | docker compose exec -T postgres psql -U inventory -d inventory_db
+```
+
+Orders paid before the upgrade never reduced `quantityInStock`, so check those numbers against the shelf. New databases and the H2 profile need nothing.
 
 ## Manual API walkthrough
 
@@ -209,13 +219,13 @@ Invoke-RestMethod "http://localhost:8081/api/inventory/reserved" -Headers @{Auth
 
 | Scenario | Use |
 |---|---|
-| Customer's order page should flip to SHIPPED/DELIVERED instantly, without refresh or polling | WebSocket (`/topic/orders/{orderId}`) |
+| Customer's order page should flip to PAID/CANCELLED/SHIPPED/DELIVERED instantly, without refresh or polling | WebSocket (`/topic/orders/{orderId}`) |
 | Tell the customer that a reservation expired or a payment failed | WebSocket (`/user/queue/orders`) |
 | One-off lookups ("what is this order's status?"), product browsing, checkout submit | REST — simpler, use `GET /api/orders/status/{orderId}` |
 
 Rule of thumb: REST for request/response, WebSocket when the *server* needs to push something the client didn't ask for at that moment.
 
-**Message format:** JSON `{ "orderId": "...", "status": "..." }` — ship and deliver go to the order's topic; reservation expiry (`RESERVATION_EXPIRED`) and payment failure (`PAYMENT_FAILED` with a `reason` field) go to the owner's queue. A successful payment is not pushed.
+**Message format:** JSON `{ "orderId": "...", "status": "..." }` — payment, cancellation, shipping and delivery go to the order's topic; reservation expiry (`RESERVATION_EXPIRED`) and payment failure (`PAYMENT_FAILED` with a `reason` field) go to the owner's queue. Messages are sent after the change is saved.
 **Destinations:** `/user/queue/orders` (private, per user), `/topic/orders/{orderId}` (the order's owner and staff), `/topic/orders` (staff only). Wildcards and client `SEND` frames are refused.
 **Auth:** the STOMP `CONNECT` frame must carry `Authorization: Bearer <accessToken>`. Connections without a valid access token are closed.
 
@@ -340,7 +350,7 @@ Notes:
 
 ## Run the tests
 
-Full suite (165 tests, uses H2 automatically):
+Full suite (223 tests, uses H2 automatically):
 
 ```bash
 mvn test
@@ -372,7 +382,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (165 tests)
+- `src/test/java` — unit and integration tests (223 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)
