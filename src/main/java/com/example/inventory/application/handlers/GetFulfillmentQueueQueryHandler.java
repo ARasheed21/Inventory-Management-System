@@ -25,15 +25,7 @@ public class GetFulfillmentQueueQueryHandler {
                 .filter(order -> order.getStatus().name().equals("PAID")
                         || order.getStatus().name().equals("SHIPPED")
                         || order.getStatus().name().equals("DELIVERED"))
-                .map(this::toResponse)
+                .map(OrderResponse::of)
                 .toList();
-    }
-
-    private OrderResponse toResponse(Order order) {
-        return new OrderResponse(order.getId(), order.getCustomerId(), order.getStatus().name(),
-                order.getItems().stream()
-                        .map(item -> item.unitPrice().amount().multiply(java.math.BigDecimal.valueOf(item.quantity())))
-                        .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add),
-                "USD", order.getCreatedAt(), order.getReservedUntil());
     }
 }

@@ -89,7 +89,8 @@ public class OrderController {
             @Valid @RequestBody CreateOrderRequest request, Authentication authentication) {
         CreateOrderRequest effectiveRequest = request;
         if (authentication != null && !isAdmin(authentication)) {
-            effectiveRequest = new CreateOrderRequest(authentication.getName(), request.items());
+            effectiveRequest = new CreateOrderRequest(authentication.getName(), request.items(),
+                    request.shippingAddress());
         }
         PlaceOrderCommand command = orderMapper.toPlaceOrderCommand(effectiveRequest);
         OrderResponse orderResponse = placeOrderCommandHandler.handle(command);

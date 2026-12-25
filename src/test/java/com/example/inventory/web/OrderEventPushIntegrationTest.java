@@ -96,7 +96,7 @@ class OrderEventPushIntegrationTest {
     @Test
     void nothingIsPushedWhenTheChangeIsRolledBack() {
         Order order = Order.create("customer",
-                List.of(new OrderItem("LAMP", 1, Money.of("10.00", "USD"), SKU.of("LAMP"))),
+                List.of(new OrderItem("LAMP", "Product", 1, Money.of("10.00", "USD"), SKU.of("LAMP"))),
                 new com.example.inventory.domain.valueobjects.Address("Street", "City", "State", "00000", "US"));
         order.pay();
 

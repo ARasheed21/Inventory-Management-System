@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.example.inventory.TestOrders;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -155,8 +156,8 @@ class StompJwtChannelInterceptorTest {
     }
 
     private static Order order(String id, String customerId) {
-        return Order.create(id, customerId,
-                List.of(new OrderItem("product-1", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
+        return TestOrders.create(id, customerId,
+                List.of(new OrderItem("product-1", "Product", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
                 Instant.now());
     }
 

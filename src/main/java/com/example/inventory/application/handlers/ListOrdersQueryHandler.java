@@ -22,11 +22,7 @@ public class ListOrdersQueryHandler {
                 : orderRepository.findByCustomerId(query.customerId());
         return orders.stream()
                 .filter(order -> query.status() == null || order.getStatus().name().equalsIgnoreCase(query.status()))
-                .map(order -> new OrderResponse(order.getId(), order.getCustomerId(), order.getStatus().name(), order
-                        .getItems().stream()
-                        .map(item -> item.unitPrice().amount().multiply(java.math.BigDecimal.valueOf(item.quantity())))
-                        .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add), "USD", order.getCreatedAt(),
-                        order.getReservedUntil()))
+                .map(OrderResponse::of)
                 .toList();
     }
 }

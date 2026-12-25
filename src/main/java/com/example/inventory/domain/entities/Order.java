@@ -1,5 +1,6 @@
 package com.example.inventory.domain.entities;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -64,11 +65,6 @@ public class Order {
         return new Order(UUID.randomUUID().toString(), customerId, items, shippingAddress);
     }
 
-    public static Order create(String id, String customerId, List<OrderItem> items, Instant createdAt) {
-        return new Order(id, customerId, items,
-                new Address("Default Street", "Default City", "Default State", "00000", "US"), createdAt);
-    }
-
     /** Rebuilds a stored order. Nothing has happened to it, so it raises no events. */
     public static Order restore(String id, String customerId, List<OrderItem> items, Address shippingAddress,
             OrderStatus status, Instant createdAt, Instant updatedAt, Instant reservedUntil, long version) {
@@ -120,6 +116,12 @@ public class Order {
         this.status = OrderStatus.CANCELLED;
         this.updatedAt = Instant.now();
         this.domainEvents.add(new ReservationExpiredEvent(id, customerId, this.updatedAt));
+    }
+
+    public BigDecimal getTotalAmount() {
+        return items.stream()
+                .map(item -> item.unitPrice().amount().multiply(BigDecimal.valueOf(item.quantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public boolean isReservationExpired(Instant now) {

@@ -62,6 +62,7 @@ class ReservationCountdownIntegrationTest {
                 .content("""
                         {
                           "customerId": "customer-001",
+                          "shippingAddress": {"street": "Tahrir 1", "city": "Cairo", "country": "EG"},
                           "items": [
                             {
                               "productId": "SKU-001",

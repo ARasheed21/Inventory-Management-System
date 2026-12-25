@@ -1,5 +1,6 @@
 package com.example.inventory.web;
 
+import com.example.inventory.TestOrders;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.test.web.servlet.MockMvc;
@@ -44,7 +45,7 @@ public final class TestAuthHelper {
         MvcResult result = mockMvc.perform(post("/api/orders")
                 .header("Authorization", "Bearer " + accessToken)
                 .contentType("application/json")
-                .content("{\"customerId\":\"ignored\",\"items\":[{\"productId\":\"SKU-001\",\"quantity\":1}]}"))
+                .content("{" + TestOrders.ADDRESS_JSON + ",\"customerId\":\"ignored\",\"items\":[{\"productId\":\"SKU-001\",\"quantity\":1}]}"))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText();

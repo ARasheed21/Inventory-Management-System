@@ -2,6 +2,7 @@ package com.example.inventory.infrastructure.jobs;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.example.inventory.TestOrders;
 import java.time.Instant;
 import java.util.List;
 
@@ -71,7 +72,7 @@ class ReservationTimeoutJobIntegrationTest {
     void paidAndRecentOrdersAreLeftAlone() {
         reserve("LAMP", 3);
         order("recent", "LAMP", 3, Instant.now());
-        Order paid = Order.create("paid", "customer", List.of(item("DESK", 1)), TWENTY_MINUTES_AGO);
+        Order paid = TestOrders.create("paid", "customer", List.of(item("DESK", 1)), TWENTY_MINUTES_AGO);
         paid.pay();
         orderRepository.save(paid);
 
@@ -104,11 +105,11 @@ class ReservationTimeoutJobIntegrationTest {
     }
 
     private void order(String id, String productId, int quantity, Instant createdAt) {
-        orderRepository.save(Order.create(id, "customer", List.of(item(productId, quantity)), createdAt));
+        orderRepository.save(TestOrders.create(id, "customer", List.of(item(productId, quantity)), createdAt));
     }
 
     private static OrderItem item(String productId, int quantity) {
-        return new OrderItem(productId, quantity, Money.of("10.00", "USD"), SKU.of(productId));
+        return new OrderItem(productId, "Product", quantity, Money.of("10.00", "USD"), SKU.of(productId));
     }
 
     private OrderStatus statusOf(String orderId) {

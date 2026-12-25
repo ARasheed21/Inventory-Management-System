@@ -148,7 +148,8 @@ class ConcurrentOrdersIntegrationTest {
 
     private int orderBoth(String first, String second) throws Exception {
         return send("/api/orders", """
-                {"customerId": "ignored", "items": [
+                {"customerId": "ignored",
+                  "shippingAddress": {"street": "Tahrir 1", "city": "Cairo", "country": "EG"}, "items": [
                   {"productId": "%s", "quantity": 1}, {"productId": "%s", "quantity": 1}]}
                 """.formatted(first, second));
     }
@@ -170,7 +171,8 @@ class ConcurrentOrdersIntegrationTest {
 
     private static String body(String productId, int quantity) {
         return """
-                {"customerId": "ignored", "items": [{"productId": "%s", "quantity": %d}]}
+                {"customerId": "ignored",
+                  "shippingAddress": {"street": "Tahrir 1", "city": "Cairo", "country": "EG"}, "items": [{"productId": "%s", "quantity": %d}]}
                 """.formatted(productId, quantity);
     }
 

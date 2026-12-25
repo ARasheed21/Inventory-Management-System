@@ -1,5 +1,6 @@
 package com.example.inventory.application;
 
+import com.example.inventory.TestOrders;
 import com.example.inventory.application.commands.CancelOrderCommand;
 import com.example.inventory.application.commands.PlaceOrderCommand;
 import com.example.inventory.application.commands.ProcessPaymentCommand;
@@ -50,7 +51,7 @@ class OrderApplicationHandlersTest {
 
         CreateOrderRequest request = new CreateOrderRequest(
                 "customer-1",
-                List.of(new CreateOrderItemRequest("product-1", 2)));
+                List.of(new CreateOrderItemRequest("product-1", 2)), TestOrders.ADDRESS);
 
         OrderResponse response = handler.handle(new PlaceOrderCommand(request));
 
@@ -70,7 +71,7 @@ class OrderApplicationHandlersTest {
                 });
 
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
-                new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)))));
+                new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)), TestOrders.ADDRESS)));
 
         OrderResponse updated = paymentHandler.handle(new ProcessPaymentCommand(created.id(), new Requester("c-1", false)));
 
@@ -85,7 +86,7 @@ class OrderApplicationHandlersTest {
         CancelOrderCommandHandler cancelHandler = new CancelOrderCommandHandler(orderRepository, productRepository, transaction, eventPublisher);
 
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
-                new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)))));
+                new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)), TestOrders.ADDRESS)));
         OrderResponse updated = cancelHandler.handle(new CancelOrderCommand(created.id(), new Requester("c-1", false)));
 
         assertEquals(OrderStatus.CANCELLED.name(), updated.status());
@@ -100,7 +101,7 @@ class OrderApplicationHandlersTest {
         GetInventoryQueryHandler inventoryHandler = new GetInventoryQueryHandler(productRepository);
 
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
-                new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)))));
+                new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)), TestOrders.ADDRESS)));
 
         OrderResponse orderResponse = getOrderHandler.handle(new GetOrderQuery(created.id(), new Requester("c-1", false)));
         InventoryItemResponse inventory = inventoryHandler.handle(new GetInventoryQuery());
@@ -119,14 +120,14 @@ class OrderApplicationHandlersTest {
         PlaceOrderCommandHandler handler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction, eventPublisher);
 
         assertThrows(IllegalStateException.class, () -> handler.handle(new PlaceOrderCommand(
-                new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1))))));
+                new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)), TestOrders.ADDRESS))));
     }
 
     @Test
     void strangersPaymentOnAnExpiredOrderIsNotReportedToTheOwner() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
-        orderRepository.save(Order.create("order-expired", "owner",
-                List.of(new OrderItem("product-1", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
+        orderRepository.save(TestOrders.create("order-expired", "owner",
+                List.of(new OrderItem("product-1", "Product", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
                 Instant.now().minusSeconds(60 * 60)));
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
         List<String> notified = new ArrayList<>();
@@ -142,8 +143,8 @@ class OrderApplicationHandlersTest {
     @Test
     void requesterWithoutAUsernameOwnsNothing() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
-        orderRepository.save(Order.create("order-1", "owner",
-                List.of(new OrderItem("product-1", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
+        orderRepository.save(TestOrders.create("order-1", "owner",
+                List.of(new OrderItem("product-1", "Product", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
                 Instant.now()));
 
         assertThrows(ResourceNotFoundException.class, () -> new GetOrderQueryHandler(orderRepository)

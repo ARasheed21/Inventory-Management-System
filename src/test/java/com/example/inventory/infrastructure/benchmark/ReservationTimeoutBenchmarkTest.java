@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.example.inventory.TestOrders;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -41,10 +42,10 @@ class ReservationTimeoutBenchmarkTest {
     @Sql(scripts = "/reservation-benchmark-test-data.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
     void shouldCancelOneThousandPendingOrdersWithinFiveSeconds() {
         IntStream.range(0, 1000).forEach(index -> {
-            Order order = Order.create(
+            Order order = TestOrders.create(
                     "benchmark-order-" + index,
                     "customer-" + index,
-                    List.of(new OrderItem("SKU-001", 1, Money.of("12.50", "USD"), SKU.of("SKU-001"))),
+                    List.of(new OrderItem("SKU-001", "Product", 1, Money.of("12.50", "USD"), SKU.of("SKU-001"))),
                     Instant.now().minusSeconds(20 * 60));
             orderRepository.save(order);
         });
