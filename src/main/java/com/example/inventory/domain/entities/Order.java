@@ -127,6 +127,11 @@ public class Order {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** All items have the same one, see {@link #create}. */
+    public String getCurrency() {
+        return items.getFirst().unitPrice().currency();
+    }
+
     public boolean isReservationExpired(Instant now) {
         return this.status == OrderStatus.PENDING && now.isAfter(this.reservedUntil);
     }

@@ -49,6 +49,7 @@ All notable changes to this project will be documented in this file.
 
 ### Cart
 - `POST /cart/checkout` orders everything in the cart and empties it, or changes nothing. Two checkouts at once, or a second one after a lost reply, make one order.
+- Orders keep the currency of their products. Every order was stored and shown in USD before, whatever its products cost.
 - Changing or removing a cart item that is gone returns 404, as the contract said. It was 400 before.
 - An order cannot mix currencies (400). Its total added them up as if they were the same before.
 

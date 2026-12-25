@@ -122,6 +122,25 @@ class CartCheckoutIntegrationTest {
     }
 
     @Test
+    void anOrderKeepsTheCurrencyOfItsProducts() throws Exception {
+        addToCart("RUG", 2);
+
+        String body = checkOut(ADDRESS)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.currency").value("EUR"))
+                .andReturn().getResponse().getContentAsString();
+
+        String id = objectMapper.readTree(body).get("id").asText();
+        // Paying reads and saves the stored order once more.
+        mockMvc.perform(post("/api/orders/{id}/payment", id).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/orders/{id}", id).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currency").value("EUR"))
+                .andExpect(jsonPath("$.totalAmount").value(160.00));
+    }
+
+    @Test
     void theAddressIsCheckedFirst() throws Exception {
         addToCart("LAMP", 1);
 

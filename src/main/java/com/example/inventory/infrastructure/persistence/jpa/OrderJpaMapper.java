@@ -13,7 +13,7 @@ public class OrderJpaMapper {
 
     public OrderJpaEntity toEntity(Order order) {
         OrderJpaEntity entity = new OrderJpaEntity(order.getId(), order.getCustomerId(), order.getStatus().name(),
-                order.getTotalAmount(), "USD", order.getCreatedAt(), order.getUpdatedAt(),
+                order.getTotalAmount(), order.getCurrency(), order.getCreatedAt(), order.getUpdatedAt(),
                 order.getReservedUntil(), new AddressJpaEmbeddable(order.getShippingAddress()));
 
         List<OrderItemJpaEntity> itemEntities = new ArrayList<>();
@@ -28,7 +28,7 @@ public class OrderJpaMapper {
     public Order toDomain(OrderJpaEntity entity) {
         List<OrderItem> items = entity.getItems().stream()
                 .map(item -> new OrderItem(item.getProductId(), item.getProductName(), item.getQuantity(),
-                        Money.of(item.getUnitPrice().toPlainString(), "USD"), SKU.of(item.getSku())))
+                        Money.of(item.getUnitPrice().toPlainString(), entity.getCurrency()), SKU.of(item.getSku())))
                 .toList();
 
         return Order.restore(entity.getExternalId(), entity.getCustomerId(), items,
