@@ -24,6 +24,7 @@ import com.example.inventory.domain.valueobjects.OrderStatus;
 import com.example.inventory.domain.valueobjects.SKU;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -33,14 +34,17 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
 
 class OrderApplicationHandlersTest {
+
+    private final RetryingTransaction transaction = new RetryingTransaction(mock(PlatformTransactionManager.class));
 
     @Test
     void shouldCreatePendingOrderFromPlaceOrderCommand() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
-        PlaceOrderCommandHandler handler = new PlaceOrderCommandHandler(orderRepository, productRepository);
+        PlaceOrderCommandHandler handler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction);
 
         CreateOrderRequest request = new CreateOrderRequest(
                 "customer-1",
@@ -58,9 +62,9 @@ class OrderApplicationHandlersTest {
     void shouldMarkOrderAsPaid() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
-        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository);
+        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction);
         ProcessPaymentCommandHandler paymentHandler = new ProcessPaymentCommandHandler(orderRepository,
-                (orderId, customerId, reason) -> {
+                productRepository, transaction, (orderId, customerId, reason) -> {
                 });
 
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
@@ -75,8 +79,8 @@ class OrderApplicationHandlersTest {
     void shouldCancelPendingOrder() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
-        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository);
-        CancelOrderCommandHandler cancelHandler = new CancelOrderCommandHandler(orderRepository);
+        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction);
+        CancelOrderCommandHandler cancelHandler = new CancelOrderCommandHandler(orderRepository, productRepository, transaction);
 
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)))));
@@ -89,7 +93,7 @@ class OrderApplicationHandlersTest {
     void shouldQueryOrderAndInventory() {
         InMemoryOrderRepository orderRepository = new InMemoryOrderRepository();
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
-        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository);
+        PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction);
         GetOrderQueryHandler getOrderHandler = new GetOrderQueryHandler(orderRepository);
         GetInventoryQueryHandler inventoryHandler = new GetInventoryQueryHandler(productRepository);
 
@@ -110,9 +114,9 @@ class OrderApplicationHandlersTest {
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
         productRepository.products.clear();
         productRepository.products.add(new Product("product-1", "Widget", "desc", new Money("10.00", "USD"), 0, 1));
-        PlaceOrderCommandHandler handler = new PlaceOrderCommandHandler(orderRepository, productRepository);
+        PlaceOrderCommandHandler handler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction);
 
-        assertThrows(IllegalArgumentException.class, () -> handler.handle(new PlaceOrderCommand(
+        assertThrows(IllegalStateException.class, () -> handler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1))))));
     }
 
@@ -122,9 +126,10 @@ class OrderApplicationHandlersTest {
         orderRepository.save(Order.create("order-expired", "owner",
                 List.of(new OrderItem("product-1", 1, new Money("9.99", "USD"), SKU.of("product-1"))),
                 Instant.now().minusSeconds(60 * 60)));
+        InMemoryProductRepository productRepository = new InMemoryProductRepository();
         List<String> notified = new ArrayList<>();
         ProcessPaymentCommandHandler handler = new ProcessPaymentCommandHandler(orderRepository,
-                (orderId, customerId, reason) -> notified.add(customerId));
+                productRepository, transaction, (orderId, customerId, reason) -> notified.add(customerId));
 
         assertThrows(ResourceNotFoundException.class, () -> handler.handle(
                 new ProcessPaymentCommand("order-expired", new Requester("stranger", false))));

@@ -4,28 +4,39 @@ import java.time.Instant;
 
 import org.springframework.stereotype.Component;
 
+import com.example.inventory.application.RetryingTransaction;
 import com.example.inventory.application.commands.ProcessPaymentCommand;
 import com.example.inventory.application.dto.OrderResponse;
 import com.example.inventory.application.ports.PaymentFailureNotifier;
 import com.example.inventory.domain.entities.Order;
 import com.example.inventory.domain.repositories.OrderRepository;
+import com.example.inventory.domain.repositories.ProductRepository;
 
 @Component
 public class ProcessPaymentCommandHandler {
     private final OrderRepository orderRepository;
+    private final ProductRepository productRepository;
+    private final RetryingTransaction transaction;
     private final PaymentFailureNotifier paymentFailureNotifier;
 
-    public ProcessPaymentCommandHandler(OrderRepository orderRepository,
-            PaymentFailureNotifier paymentFailureNotifier) {
+    public ProcessPaymentCommandHandler(OrderRepository orderRepository, ProductRepository productRepository,
+            RetryingTransaction transaction, PaymentFailureNotifier paymentFailureNotifier) {
         this.orderRepository = orderRepository;
+        this.productRepository = productRepository;
+        this.transaction = transaction;
         this.paymentFailureNotifier = paymentFailureNotifier;
     }
 
     public OrderResponse handle(ProcessPaymentCommand command) {
+        return transaction.execute(() -> pay(command));
+    }
+
+    private OrderResponse pay(ProcessPaymentCommand command) {
         Order order = OrderAccess.load(orderRepository, command.orderId(), command.requester());
         try {
             ensurePayable(order);
             order.pay();
+            OrderStock.deduct(productRepository, order);
         } catch (IllegalStateException ex) {
             paymentFailureNotifier.notifyPaymentFailed(order.getId(), order.getCustomerId(), ex.getMessage());
             throw ex;

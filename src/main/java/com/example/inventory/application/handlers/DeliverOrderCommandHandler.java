@@ -1,6 +1,7 @@
 package com.example.inventory.application.handlers;
 
 import com.example.inventory.application.ResourceNotFoundException;
+import com.example.inventory.application.RetryingTransaction;
 import com.example.inventory.application.commands.DeliverOrderCommand;
 import com.example.inventory.application.dto.OrderResponse;
 import com.example.inventory.domain.entities.Order;
@@ -10,12 +11,18 @@ import org.springframework.stereotype.Component;
 @Component
 public class DeliverOrderCommandHandler {
     private final OrderRepository orderRepository;
+    private final RetryingTransaction transaction;
 
-    public DeliverOrderCommandHandler(OrderRepository orderRepository) {
+    public DeliverOrderCommandHandler(OrderRepository orderRepository, RetryingTransaction transaction) {
         this.orderRepository = orderRepository;
+        this.transaction = transaction;
     }
 
     public OrderResponse handle(DeliverOrderCommand command) {
+        return transaction.execute(() -> deliver(command));
+    }
+
+    private OrderResponse deliver(DeliverOrderCommand command) {
         Order order = orderRepository.findById(command.orderId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + command.orderId()));
         order.deliver();
