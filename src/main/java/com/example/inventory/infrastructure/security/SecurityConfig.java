@@ -68,7 +68,7 @@ public class SecurityConfig {
                                                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                                 .authorizeHttpRequests(auth -> auth
-                                                .requestMatchers("/health", "/api/info", "/v3/api-docs/**",
+                                                .requestMatchers("/health", "/info", "/v3/api-docs/**",
                                                                 "/v3/api-docs.yaml",
                                                                 "/swagger-ui/**", "/swagger-ui.html", "/auth/**",
                                                                 "/ws/**")

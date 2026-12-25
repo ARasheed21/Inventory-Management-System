@@ -8,8 +8,8 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 ## 1. Project snapshot
 
 - Spring Boot 3.5 / Java 21 modular monolith: `domain` → `application` → `infrastructure` → `web`
-- PostgreSQL (runtime) / H2 (tests); JWT auth; STOMP WebSocket; OpenAPI via springdoc
-- Current state: all 10 PRD gaps resolved, ~74 green tests. Do not regress these.
+- PostgreSQL (runtime, and tests on GitHub) / H2 (local tests); Flyway migrations; JWT auth; STOMP WebSocket; OpenAPI via springdoc
+- Current state: all 10 PRD gaps resolved, 263 green tests. Do not regress these.
 - PRD user stories are the source of truth (`docs/prd.md`); compliance status in
   `docs/prd-compliance-gap-report.md`
 
@@ -95,8 +95,8 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
   `customer/customer`. Helper: `TestAuthHelper.obtainAccessToken(...)`.
 - SQL fixtures live in `src/test/resources/*-test-data.sql` using the DELETE+INSERT pattern;
   create a new fixture per feature, do not mutate shared ones mid-suite.
-- H2 timezone skew: seeded timestamps read back shifted (~+3h). For "expired/past" data seed
-  >= 4 hours back (`DATEADD('MINUTE', -240, CURRENT_TIMESTAMP)`).
+- SQL in fixtures must run on H2 and PostgreSQL: `CURRENT_TIMESTAMP - INTERVAL '5' MINUTE`, not `DATEADD`.
+  Tests use the addresses clients use, with `/api`; controllers must not repeat it.
 - Ids are server-generated UUIDs — always capture ids from create responses; never assume
   client-chosen ids work.
 - Derive expected values from domain rules (e.g., revisions count = number of state transitions),
@@ -108,7 +108,8 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 - APIs expose external ids (`external_id` columns); internal Long ids are JPA/Envers keys.
 - Envers queries return `Object[] {entity, AuditRevisionEntity, RevisionType}` tuples — not lists.
 - Audited entities: Order, OrderItem, Product (`products_aud`, `orders_aud`, `revinfo` tables;
-  both H2 schemas must stay in sync when adding tables/columns).
+  a new column on an audited entity goes into its `_aud` table too).
+- Schema changes are new files in `src/main/resources/db/migration`. Never edit a released migration.
 
 ## 9. Documentation duties (part of Definition of Done)
 
@@ -122,7 +123,8 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 
 ## 10. Definition of Done
 
-- [ ] Full suite green from a clean build (`mvn clean test`)
+- [ ] Full suite green from a clean build (`mvn clean verify`, which checks domain coverage), and the GitHub run green on
+      PostgreSQL
 - [ ] `openapi.yaml` regenerated in `contracts/` (submodule committed and pointer bumped) if any
       API surface changed
 - [ ] New endpoints annotated, authorized, and covered by integration tests through public interfaces

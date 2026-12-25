@@ -4,8 +4,9 @@ Maintainer-facing gates for publishing a release. Every item must be checked bef
 
 ## 1. Verification gates
 
+- [ ] The CI run of the release commit is green (all tests on PostgreSQL, domain coverage, API contract)
 - [ ] `mvn clean verify` passes from a clean working tree (no stale build artifacts)
-- [ ] Full test suite is green (current baseline: 223 tests)
+- [ ] Full test suite is green (current baseline: 263 tests)
 - [ ] Performance benchmark (`ReservationTimeoutBenchmarkTest`) passes within threshold
 - [ ] No compilation warnings introduced in changed modules
 
@@ -20,7 +21,7 @@ Maintainer-facing gates for publishing a release. Every item must be checked bef
 
 ## 3. Security & configuration review
 
-- [ ] Existing databases upgraded with the scripts in `docs/sql/`, with the application stopped
+- [ ] Existing databases backed up, and older versions of the application stopped, before the new version migrates them
 - [ ] First admin created through `BOOTSTRAP_ADMIN_*`, and no `system` or demo account left in the database
 - [ ] `JWT_SECRET` default is safe for the target profile (startup guard refuses the default
       outside dev/local/test — verify the guard test passes: `JwtSecretGuardTest`)

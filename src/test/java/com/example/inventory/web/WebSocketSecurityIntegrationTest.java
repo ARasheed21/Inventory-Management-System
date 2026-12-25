@@ -73,7 +73,7 @@ class WebSocketSecurityIntegrationTest {
 
     @Test
     void connectingWithARefreshTokenFails() throws Exception {
-        String refreshToken = objectMapper.readTree(mockMvc.perform(post("/auth/login")
+        String refreshToken = objectMapper.readTree(mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"username\":\"customer\",\"password\":\"customer\"}"))
                 .andExpect(status().isOk())

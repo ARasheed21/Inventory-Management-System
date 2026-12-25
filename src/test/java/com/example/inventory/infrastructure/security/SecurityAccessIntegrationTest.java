@@ -21,19 +21,19 @@ class SecurityAccessIntegrationTest {
 
     @Test
     void unauthenticatedRequestToAdminEndpointIsRejected() throws Exception {
-        mockMvc.perform(get("/admin/inventory"))
+        mockMvc.perform(get("/api/admin/inventory"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void customerCannotAccessAdminEndpoint() throws Exception {
-        mockMvc.perform(get("/admin/inventory").with(user("customer").roles("CUSTOMER")))
+        mockMvc.perform(get("/api/admin/inventory").with(user("customer").roles("CUSTOMER")))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void adminCanAccessInventoryEndpoint() throws Exception {
-        mockMvc.perform(get("/admin/inventory").with(user("admin").roles("ADMIN")))
+        mockMvc.perform(get("/api/admin/inventory").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk());
     }
 }

@@ -33,7 +33,10 @@ class OpenApiContractExportTest {
 
     @Test
     void exportsOpenApiContractToDocs() throws Exception {
-        String yaml = mockMvc.perform(get("/v3/api-docs.yaml"))
+        String yaml = mockMvc.perform(get("/api/v3/api-docs.yaml").with(request -> {
+            request.setServerPort(8080);
+            return request;
+        }))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()
@@ -48,6 +51,7 @@ class OpenApiContractExportTest {
         Files.writeString(target, yaml);
 
         assertTrue(yaml.contains("openapi: 3."), "Expected an OpenAPI 3 document");
+        assertTrue(yaml.contains("url: http://localhost:8080/api\n"), "Expected the local base address");
         assertTrue(yaml.contains("bearerAuth"), "Expected the bearer security scheme in the contract");
     }
 }

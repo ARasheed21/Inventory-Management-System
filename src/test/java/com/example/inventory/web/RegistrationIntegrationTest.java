@@ -28,7 +28,7 @@ class RegistrationIntegrationTest {
 
     @Test
     void shouldRegisterCustomerThenLoginAndExposeRoleFromDatabase() throws Exception {
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -40,7 +40,7 @@ class RegistrationIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value("alice"));
 
-        MvcResult loginResult = mockMvc.perform(post("/auth/login")
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -55,7 +55,7 @@ class RegistrationIntegrationTest {
         String accessToken = objectMapper.readTree(loginResult.getResponse().getContentAsString())
                 .get("accessToken").asText();
 
-        mockMvc.perform(get("/auth/me")
+        mockMvc.perform(get("/api/auth/me")
                 .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("alice"))
@@ -71,7 +71,7 @@ class RegistrationIntegrationTest {
 
     @Test
     void shouldEnforceRoleBasedAccessForRegisteredCustomer() throws Exception {
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -82,7 +82,7 @@ class RegistrationIntegrationTest {
                         """))
                 .andExpect(status().isCreated());
 
-        MvcResult loginResult = mockMvc.perform(post("/auth/login")
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -96,14 +96,14 @@ class RegistrationIntegrationTest {
         String accessToken = objectMapper.readTree(loginResult.getResponse().getContentAsString())
                 .get("accessToken").asText();
 
-        mockMvc.perform(get("/admin/inventory")
+        mockMvc.perform(get("/api/admin/inventory")
                 .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void shouldRejectWeakPasswords() throws Exception {
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -114,7 +114,7 @@ class RegistrationIntegrationTest {
                         """))
                 .andExpect(status().isBadRequest());
 
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -128,7 +128,7 @@ class RegistrationIntegrationTest {
 
     @Test
     void shouldRejectInvalidRegistrationPayload() throws Exception {
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -139,7 +139,7 @@ class RegistrationIntegrationTest {
                         """))
                 .andExpect(status().isBadRequest());
 
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))
                 .andExpect(status().isBadRequest());
@@ -149,7 +149,7 @@ class RegistrationIntegrationTest {
     void shouldRejectTheNameTheAuditTrailUsesForBackgroundJobs() throws Exception {
         for (String username : new String[] { "system", "SYSTEM", " system ", "system\u2003", "sys\u200Btem",
                 "\uFF53ystem" }) {
-            mockMvc.perform(post("/auth/register")
+            mockMvc.perform(post("/api/auth/register")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("""
                             {
@@ -164,7 +164,7 @@ class RegistrationIntegrationTest {
 
     @Test
     void shouldRejectDuplicateUsernameOrEmail() throws Exception {
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -175,7 +175,7 @@ class RegistrationIntegrationTest {
                         """))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -186,7 +186,7 @@ class RegistrationIntegrationTest {
                         """))
                 .andExpect(status().isConflict());
 
-        mockMvc.perform(post("/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {

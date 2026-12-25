@@ -22,12 +22,14 @@ public class OpenApiConfig {
                         .description("""
                                 Backend contract for the Inventory Management System frontend clients.
 
+                                All paths are relative to the server address, which ends in /api.
+
                                 Authentication: obtain a JWT via POST /auth/login or POST /auth/register,
                                 then send `Authorization: Bearer <accessToken>` on every protected call.
                                 Refresh tokens are exchanged at POST /auth/refresh.
 
                                 Real-time updates are delivered over STOMP over WebSocket at /api/ws
-                                (see docs/api-contract/asyncapi-ws.md) - they are not part of this
+                                (see ws/asyncapi-ws.md in the contracts repository) - they are not part of this
                                 OpenAPI document."""))
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME))
                 .components(new Components().addSecuritySchemes(BEARER_SCHEME,

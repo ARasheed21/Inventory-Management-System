@@ -41,7 +41,6 @@ import com.example.inventory.web.dto.CreateOrderRequest;
 import com.example.inventory.web.mapper.OrderMapper;
 
 @RestController
-@RequestMapping({ "/api", "" })
 @Validated
 @Tag(name = "Orders", description = "Order management endpoints")
 public class OrderController {

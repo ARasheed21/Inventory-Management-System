@@ -8,6 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 
@@ -36,6 +37,9 @@ class ReservationTimeoutJobIntegrationTest {
 
     @Autowired
     private ReservationTimeoutJob job;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void anExpiredOrderGivesItsUnitsBack() {
@@ -76,6 +80,23 @@ class ReservationTimeoutJobIntegrationTest {
         assertEquals(OrderStatus.PENDING, statusOf("recent"));
         assertEquals(OrderStatus.PAID, statusOf("paid"));
         assertEquals(7, productRepository.findById("LAMP").orElseThrow().available());
+    }
+
+    /** The deadline is set by the database clock, so a time zone mix-up between it and the application fails here. */
+    @Test
+    void theDeadlineMeansTheSameTimeInTheDatabaseAndTheApplication() {
+        reserve("LAMP", 2);
+        order("over", "LAMP", 1, Instant.now());
+        order("open", "LAMP", 1, TWENTY_MINUTES_AGO);
+        jdbc.update("UPDATE orders SET reserved_until = CURRENT_TIMESTAMP - INTERVAL '1' MINUTE"
+                + " WHERE external_id = 'over'");
+        jdbc.update("UPDATE orders SET reserved_until = CURRENT_TIMESTAMP + INTERVAL '1' MINUTE"
+                + " WHERE external_id = 'open'");
+
+        job.processExpiredReservations();
+
+        assertEquals(OrderStatus.CANCELLED, statusOf("over"));
+        assertEquals(OrderStatus.PENDING, statusOf("open"));
     }
 
     private void reserve(String productId, int quantity) {

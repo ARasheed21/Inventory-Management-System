@@ -35,13 +35,13 @@ class LoginRateLimitIntegrationTest {
             String body = objectMapper.writeValueAsString(java.util.Map.of(
                     "username", "customer",
                     "password", "wrong-" + i));
-            mockMvc.perform(post("/auth/login")
+            mockMvc.perform(post("/api/auth/login")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(body))
                     .andExpect(status().isUnauthorized());
         }
 
-        mockMvc.perform(post("/auth/login")
+        mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"username": "customer", "password": "customer"}

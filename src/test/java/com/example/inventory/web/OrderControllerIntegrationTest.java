@@ -110,7 +110,7 @@ class OrderControllerIntegrationTest {
 
   @Test
   void openApiEndpointIsAvailable() throws Exception {
-    mockMvc.perform(get("/v3/api-docs"))
+    mockMvc.perform(get("/api/v3/api-docs"))
         .andExpect(status().isOk());
   }
 

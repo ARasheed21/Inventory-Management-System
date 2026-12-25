@@ -42,7 +42,15 @@ All notable changes to this project will be documented in this file.
 - An order, its stock and its messages succeed or fail together. A change that collides with another one is repeated, and ends in 409 if it keeps colliding.
 - Product responses have `quantityAvailable` and `version`. Sending `version` in an update refuses the edit when the product changed since, and stock cannot drop below the reserved units.
 - `PAID` and `CANCELLED` are pushed to `/topic/orders/{id}`. All order messages are sent after the change is saved.
-- Existing databases need `docs/sql/2026-12-25-stock-reservations.sql` once.
+- Existing databases are upgraded at startup (see Build and database).
+
+### Build and database
+- Flyway creates and upgrades the database at startup, on every profile. It takes over databases that Hibernate made and replaces the manual stock script. The `dev` profile no longer lets Hibernate change tables.
+- GitHub Actions runs all tests on PostgreSQL 16 for every push and pull request, and fails when the committed API contract is out of date.
+- `mvn verify` fails when tests cover less than 95% of the domain layer.
+- **Breaking:** addresses that start with `/api/api/` are gone. The audit history is at `/api/admin/audit/...` and the info endpoint at `/api/info`.
+- The API contract lists every route once, relative to the server address `http://localhost:8080/api`.
+- Removed the unused `Customer`, `CustomerJpaEntity`, `OrderAggregate` and `OrderDomainService`. An existing empty `customers` table is left alone.
 
 ### Breaking for clients
 - Ordering more than is available returns 409 instead of 400.

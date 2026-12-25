@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class ApiInfoController {
 
-    @GetMapping("/api/info")
+    @GetMapping("/info")
     public String apiInfo() {
         return "Inventory Management API is ready";
     }

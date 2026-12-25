@@ -10,7 +10,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
-import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.envers.Audited;
 
 @Entity
@@ -40,8 +39,6 @@ public class ProductJpaEntity {
     @Column(name = "quantity_in_stock", nullable = false)
     private Integer quantityInStock;
 
-    /** The default lets the dev profile add this column to a table that already has rows. */
-    @ColumnDefault("0")
     @Column(name = "quantity_reserved", nullable = false)
     private Integer quantityReserved = 0;
 
