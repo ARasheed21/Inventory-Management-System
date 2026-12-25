@@ -106,13 +106,24 @@ Resolution evidence:
 PRD story: 29
 
 Resolution evidence:
-- New WAREHOUSE/ADMIN endpoint `GET /api/inventory/reserved` returns per-product `{productId, name, quantityInStock, quantityReserved, quantityAvailable}`, where reserved quantities are aggregated from PENDING orders ([GetReservedInventoryQueryHandler.java](../src/main/java/com/example/inventory/application/handlers/GetReservedInventoryQueryHandler.java), [OrderRepository.findReservedQuantitiesByProduct](../src/main/java/com/example/inventory/domain/repositories/OrderRepository.java)).
+- New WAREHOUSE/ADMIN endpoint `GET /api/inventory/reserved` returns per-product `{productId, name, quantityInStock, quantityReserved, quantityAvailable}`, read from the reserved count on each product ([GetReservedInventoryQueryHandler.java](../src/main/java/com/example/inventory/application/handlers/GetReservedInventoryQueryHandler.java)).
 - Reserved amounts drop as soon as an order leaves PENDING (paid/cancelled/expired).
 - Verified by [ReservedInventoryIntegrationTest.java](../src/test/java/com/example/inventory/web/ReservedInventoryIntegrationTest.java) (reserved=3/available=7 for a seeded pending order, drop to 0 after payment, role enforcement).
 
+#### Gap 11. Real stock reservation — RESOLVED
+PRD stories: 9, 13, 28
+
+Found after gaps 1-10 were closed: orders checked stock but never changed it, so they could oversell.
+
+Resolution evidence:
+- [Product.java](../src/main/java/com/example/inventory/domain/entities/Product.java) reserves, deducts and releases units, in the same transaction as the order ([ADR](adr/2026-12-25-stock-reservations.md)).
+- [ConcurrentOrdersIntegrationTest.java](../src/test/java/com/example/inventory/web/ConcurrentOrdersIntegrationTest.java): 20 buyers cannot take more than the two units left. It fails when the version check is removed.
+- [ReservationTimeoutJobIntegrationTest.java](../src/test/java/com/example/inventory/infrastructure/jobs/ReservationTimeoutJobIntegrationTest.java): expired orders give their units back.
+- Verified on H2. PostgreSQL tests are planned.
+
 ### Still missing
 
-_None. All PRD compliance gaps (1-10) are resolved as of this revision._
+_None. All PRD compliance gaps (1-11) are resolved as of this revision._
 
 ## Bottom Line
 The repository now fully satisfies the PRD's user stories at the API level: customer catalog browsing, cart, admin inventory CRUD with audited stock changes, persistent account/registration with hardened login, order lifecycle with warehouse fulfillment, reservation countdown and expiry/payment-failure WebSocket notifications, audit-history endpoints, and reserved-inventory reporting — backed by a green 165-test suite.

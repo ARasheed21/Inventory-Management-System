@@ -36,6 +36,8 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
   interfaces — never on infrastructure classes directly. Add an adapter instead
   (pattern: `PaymentFailureNotifier` port -> `WebSocketPaymentFailureNotifier` adapter).
 - Domain state machine lives in `OrderStatus.canTransitionTo`; never bypass it.
+- A change to an order and its stock runs in one `RetryingTransaction`; stock moves through `OrderStock`
+  and `Product` only. Publish order events with `DomainEventPublisher` inside that transaction.
 - New write flows = command + handler under `application`; new reads = query + handler.
 - WebSocket pushes go through `OrderWebSocketService`: broadcast `/topic/orders/{id}`,
   private `/user/queue/orders`. Document new payload shapes in `contracts/ws/asyncapi-ws.md`.

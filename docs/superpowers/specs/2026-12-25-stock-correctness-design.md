@@ -50,8 +50,9 @@ Always true: `0 <= reserved <= in stock`. An order takes all of its lines or non
    This covers two buyers for the last unit, and payment racing cancellation or timeout.
 4. **Retry.** A version conflict while changing an order is retried a few times in a new transaction,
    re-reading everything. If it still conflicts, the answer is 409 and nothing has changed.
-5. **Timeout job.** Finds expired orders and expires each through the domain in its own transaction, so
-   one bad order cannot block the rest. The 1,000 orders in 5 seconds benchmark must still pass.
+5. **Timeout job.** Finds expired orders and expires them through the domain in batches of 50. A batch that
+   fails is repeated one order at a time, so one bad order cannot block the rest. (Changed while building:
+   one transaction per order used up the whole benchmark time.) The 1,000 orders in 5 seconds benchmark must still pass.
 6. **Events.** A port publishes domain events and an adapter sends WebSocket messages only after the
    transaction commits. New messages on `/topic/orders/{id}`: `PAID` and `CANCELLED`.
    `RESERVATION_EXPIRED`, `SHIPPED` and `DELIVERED` keep their payloads and destinations. Loading an
@@ -71,8 +72,8 @@ Always true: `0 <= reserved <= in stock`. An order takes all of its lines or non
 ## Existing databases
 
 The `dev` profile adds the column itself, with default 0. Other databases need it added by hand until
-migrations arrive in phase 3. In both cases the counter must be filled once from orders still pending;
-the SQL goes in the README and the release checklist.
+migrations arrive in phase 3. In both cases the counter must be filled once from orders still pending:
+`docs/sql/2026-12-25-stock-reservations.sql` does both.
 
 ## Tests
 
