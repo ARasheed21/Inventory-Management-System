@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -177,13 +178,9 @@ class OrderApplicationHandlersTest {
         }
 
         @Override
-        public List<Order> findAll() {
-            return List.copyOf(savedOrders);
-        }
-
-        @Override
-        public List<Order> findByCustomerId(String customerId) {
-            return savedOrders.stream().filter(order -> order.getCustomerId().equals(customerId)).toList();
+        public SearchResult search(String customerId, Set<OrderStatus> statuses, SortOrder sortOrder, int page,
+                int size) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

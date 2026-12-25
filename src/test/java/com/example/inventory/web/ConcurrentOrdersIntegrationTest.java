@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.example.inventory.domain.entities.Product;
 import com.example.inventory.domain.repositories.OrderRepository;
+import com.example.inventory.infrastructure.persistence.jpa.OrderJpaEntityRepository;
 import com.example.inventory.domain.repositories.ProductRepository;
 
 /** The gate for real reservations: whatever the timing, no unit is sold twice. Starts with 10 LAMP and 2 DESK. */
@@ -48,6 +49,9 @@ class ConcurrentOrdersIntegrationTest {
     @Autowired
     private OrderRepository orderRepository;
 
+    @Autowired
+    private OrderJpaEntityRepository orderEntities;
+
     private String token;
 
     @BeforeEach
@@ -61,7 +65,7 @@ class ConcurrentOrdersIntegrationTest {
 
         assertEquals(2, Collections.frequency(statuses, 201), statuses.toString());
         assertEquals(18, Collections.frequency(statuses, 409), statuses.toString());
-        assertEquals(2, orderRepository.findAll().size());
+        assertEquals(2, orderEntities.count());
         assertStock("DESK", 2, 2);
     }
 

@@ -4,9 +4,11 @@ import org.springframework.stereotype.Component;
 
 import com.example.inventory.application.commands.PlaceOrderCommand;
 import com.example.inventory.application.dto.CreateOrderItemRequest;
+import com.example.inventory.application.dto.OrderPage;
 import com.example.inventory.domain.valueobjects.Address;
 import com.example.inventory.web.dto.CreateOrderRequest;
 import com.example.inventory.web.dto.OrderItemResponse;
+import com.example.inventory.web.dto.OrderListResponse;
 import com.example.inventory.web.dto.OrderResponse;
 import com.example.inventory.web.dto.ShippingAddress;
 
@@ -37,6 +39,11 @@ public class OrderMapper {
                         .map(item -> new OrderItemResponse(item.productId(), item.productName(), item.sku().value(),
                                 item.quantity(), item.unitPrice().amount()))
                         .toList());
+    }
+
+    public OrderListResponse toWebPage(OrderPage page) {
+        return new OrderListResponse(page.content().stream().map(this::toWebResponse).toList(), page.total(),
+                page.page(), page.size());
     }
 
     private static Address toAddress(ShippingAddress address) {

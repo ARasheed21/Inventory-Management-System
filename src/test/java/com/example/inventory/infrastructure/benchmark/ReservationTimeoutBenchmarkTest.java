@@ -52,7 +52,8 @@ class ReservationTimeoutBenchmarkTest {
 
         assertTimeoutPreemptively(Duration.ofSeconds(5), () -> reservationTimeoutJob.processExpiredReservations());
 
-        List<Order> orders = orderRepository.findAll();
+        List<Order> orders = orderRepository.findByIds(
+                IntStream.range(0, 1000).mapToObj(index -> "benchmark-order-" + index).toList());
         assertEquals(1000, orders.size());
         assertEquals(5000, productRepository.findById("SKU-001").orElseThrow().available());
         assertTrue(orders.stream().allMatch(order -> order.getStatus() == OrderStatus.CANCELLED));

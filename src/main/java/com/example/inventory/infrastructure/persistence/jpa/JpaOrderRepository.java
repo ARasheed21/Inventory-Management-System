@@ -4,12 +4,18 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.Predicate;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,17 +90,25 @@ public class JpaOrderRepository implements OrderRepository {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Order> findByCustomerId(String customerId) {
-        return orderJpaEntityRepository.findAll().stream()
-                .filter(entity -> customerId.equals(entity.getCustomerId()))
-                .map(orderJpaMapper::toDomain)
-                .toList();
-    }
+    public SearchResult search(String customerId, Set<OrderStatus> statuses, SortOrder sortOrder, int page,
+            int size) {
+        List<String> statusNames = statuses.stream().map(OrderStatus::name).toList();
+        Specification<OrderJpaEntity> filter = (root, query, cb) -> {
+            Predicate byStatus = root.get("status").in(statusNames);
+            return customerId == null ? byStatus : cb.and(byStatus, cb.equal(root.get("customerId"), customerId));
+        };
+        Sort.Direction direction = sortOrder == SortOrder.NEWEST_FIRST ? Sort.Direction.DESC : Sort.Direction.ASC;
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<Order> findAll() {
-        return orderJpaEntityRepository.findAll().stream().map(orderJpaMapper::toDomain).toList();
+        int safeSize = Math.clamp(size, 1, 100);
+        // The database counts the rows to skip in an int
+        int safePage = Math.clamp(page, 0, Integer.MAX_VALUE / safeSize);
+        Page<OrderJpaEntity> result = orderJpaEntityRepository.findAll(filter,
+                PageRequest.of(safePage, safeSize, Sort.by(direction, "createdAt", "id")));
+
+        // Loads the items of the whole page at once, instead of order by order
+        findEntities(result.getContent().stream().map(OrderJpaEntity::getExternalId).toList());
+        return new SearchResult(result.getContent().stream().map(orderJpaMapper::toDomain).toList(),
+                result.getTotalElements(), safePage, safeSize);
     }
 
     @Override

@@ -1,6 +1,5 @@
 package com.example.inventory.web.controllers;
 
-import java.util.List;
 import java.util.Map;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +27,7 @@ import com.example.inventory.application.commands.CancelOrderCommand;
 import com.example.inventory.application.commands.PlaceOrderCommand;
 import com.example.inventory.application.commands.ProcessPaymentCommand;
 import com.example.inventory.application.dto.OrderResponse;
+import com.example.inventory.application.queries.GetFulfillmentQueueQuery;
 import com.example.inventory.application.queries.GetOrderQuery;
 import com.example.inventory.application.queries.ListOrdersQuery;
 import com.example.inventory.application.handlers.CancelOrderCommandHandler;
@@ -38,6 +38,7 @@ import com.example.inventory.application.handlers.PlaceOrderCommandHandler;
 import com.example.inventory.application.handlers.ProcessPaymentCommandHandler;
 import com.example.inventory.application.handlers.ShipOrderCommandHandler;
 import com.example.inventory.web.dto.CreateOrderRequest;
+import com.example.inventory.web.dto.OrderListResponse;
 import com.example.inventory.web.mapper.OrderMapper;
 
 @RestController
@@ -111,19 +112,23 @@ public class OrderController {
     }
 
     @GetMapping("/orders")
-    @Operation(summary = "List orders", description = "Lists orders for a customer, optionally filtered by status. Non-admin callers are always scoped to their own orders.")
+    @Operation(summary = "List orders", description = "One page of orders, newest first, optionally filtered by status. Non-admin callers are always scoped to their own orders.")
     @ApiResponse(responseCode = "200", description = "Orders listed")
-    public ResponseEntity<List<com.example.inventory.web.dto.OrderResponse>> listOrders(
+    @ApiResponse(responseCode = "400", description = "Unknown status",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
+    public ResponseEntity<OrderListResponse> listOrders(
             @Parameter(description = "Optional customer identifier (admin only)") @RequestParam(required = false) String customerId,
             @Parameter(description = "Optional status filter") @RequestParam(required = false) String status,
+            @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Page size (1-100)") @RequestParam(defaultValue = "20") int size,
             Authentication authentication) {
         String effectiveCustomerId = customerId;
         if (!isAdmin(authentication)) {
             effectiveCustomerId = authentication != null ? authentication.getName() : null;
         }
-        List<OrderResponse> responses = listOrdersQueryHandler
-                .handle(new ListOrdersQuery(effectiveCustomerId, status));
-        return ResponseEntity.ok(responses.stream().map(orderMapper::toWebResponse).toList());
+        return ResponseEntity.ok(orderMapper.toWebPage(listOrdersQueryHandler
+                .handle(new ListOrdersQuery(effectiveCustomerId, status, page, size))));
     }
 
     @GetMapping("/orders/status/{orderId}")
@@ -216,12 +221,17 @@ public class OrderController {
 
     @GetMapping("/fulfillment/orders")
     @PreAuthorize("hasAnyRole('WAREHOUSE', 'ADMIN')")
-    @Operation(summary = "Fulfillment queue", description = "Lists PAID/SHIPPED/DELIVERED orders across all customers for warehouse processing.")
+    @Operation(summary = "Fulfillment queue", description = "One page of the PAID and SHIPPED orders of all customers, oldest first. DELIVERED orders are listed only with that status filter.")
     @ApiResponse(responseCode = "200", description = "Fulfillment queue returned")
-    public ResponseEntity<List<com.example.inventory.web.dto.OrderResponse>> fulfillmentQueue(
-            @Parameter(description = "Optional status filter (PAID, SHIPPED, DELIVERED)") @RequestParam(required = false) String status) {
-        return ResponseEntity.ok(fulfillmentQueueQueryHandler.handle(status)
-                .stream().map(orderMapper::toWebResponse).toList());
+    @ApiResponse(responseCode = "400", description = "Unknown status",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
+    public ResponseEntity<OrderListResponse> fulfillmentQueue(
+            @Parameter(description = "Optional status filter (PAID, SHIPPED, DELIVERED)") @RequestParam(required = false) String status,
+            @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Page size (1-100)") @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(orderMapper.toWebPage(fulfillmentQueueQueryHandler
+                .handle(new GetFulfillmentQueueQuery(status, page, size))));
     }
 
     private boolean isAdmin(Authentication authentication) {
