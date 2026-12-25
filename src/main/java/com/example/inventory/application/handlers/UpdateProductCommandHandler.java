@@ -27,7 +27,7 @@ public class UpdateProductCommandHandler {
     }
 
     private ProductResponse update(String productId, UpdateProductRequest request) {
-        Product existing = productRepository.findById(productId)
+        Product existing = productRepository.findByIdForUpdate(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId));
         if (request.version() != null && request.version() != existing.getVersion()) {
             throw new IllegalStateException("Product was changed since it was loaded. Reload it and try again: "

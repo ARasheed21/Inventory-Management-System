@@ -49,7 +49,8 @@ Always true: `0 <= reserved <= in stock`. An order takes all of its lines or non
 3. **Versions.** `Order` and `Product` carry the version they were read with, and saving compares it.
    This covers two buyers for the last unit, and payment racing cancellation or timeout.
 4. **Retry.** A version conflict while changing an order is retried a few times in a new transaction,
-   re-reading everything. If it still conflicts, the answer is 409 and nothing has changed.
+   re-reading everything. If it still conflicts, the answer is 409 and nothing has changed. (Added after
+   review: products are also locked while their stock changes, so buyers queue instead of colliding.)
 5. **Timeout job.** Finds expired orders and expires them through the domain in batches of 50. A batch that
    fails is repeated one order at a time, so one bad order cannot block the rest. (Changed while building:
    one transaction per order used up the whole benchmark time.) The 1,000 orders in 5 seconds benchmark must still pass.

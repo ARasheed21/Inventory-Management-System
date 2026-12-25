@@ -12,9 +12,11 @@ timeout, and for optimistic locking against overselling (stories 9, 13, 28).
 
 - **`Product` holds a reserved count** next to the stock, and owns the rules: placing reserves, paying
   deducts, cancelling and timing out release. Available is stock minus reserved.
-- **The order and its products change in one transaction**, `RetryingTransaction`. Products are written in id
-  order and before the order, so two orders cannot block each other.
-- **Versions are compared on every save.** On a conflict the whole transaction runs again, up to five times.
+- **The order and its products change in one transaction**, `RetryingTransaction`. An existing order is
+  saved first, so the loser of a race for it stops before touching stock.
+- **A product is locked while its stock changes**, in id order, so buyers of a popular product queue. With
+  versions alone, one of ten simultaneous buyers was refused although there was enough for all.
+- **Versions are still compared on every save**, which protects orders and outdated edits. On a conflict the whole transaction runs again, up to five times.
   After that the caller gets 409 and nothing has changed.
 - **The timeout job expires orders in batches of 50.** One transaction per order took about 5 seconds for
   1,000 orders, which is the whole budget; batches take about 1. A batch that fails is repeated order by
@@ -29,5 +31,6 @@ edit would silently break it. A table of reservations was rejected as more than 
 - The counter repeats what the pending orders say, so every change to an order's status must go through a
   handler that moves stock. Changing the status in SQL leaves the counter wrong.
 - Existing databases need `docs/sql/2026-12-25-stock-reservations.sql` once.
-- Many buyers for one product at the same moment can still get 409 although stock is left. They can try again.
+- Every reservation, payment and release adds a revision to the product's audit history. The history endpoint has no
+  paging yet, so it grows with sales.
 - A push that fails after commit is lost. Clients re-fetch over REST, as the WebSocket contract says.

@@ -31,7 +31,8 @@ public class ReservationTimeoutJob {
      * Works in batches, because one transaction per order is too slow for the 1,000 orders in 5 seconds target.
      * When a batch fails, its orders are tried one by one, so that a broken order cannot hold up the rest.
      */
-    @Scheduled(fixedDelayString = "${inventory.reservation-timeout.fixed-delay:60000}")
+    @Scheduled(fixedDelayString = "${inventory.reservation-timeout.fixed-delay:60000}",
+            initialDelayString = "${inventory.reservation-timeout.initial-delay:0}")
     public void processExpiredReservations() {
         List<String> orderIds = orderRepository.findExpiredPendingOrderIds(Instant.now());
         for (int start = 0; start < orderIds.size(); start += BATCH_SIZE) {
@@ -47,7 +48,12 @@ public class ReservationTimeoutJob {
             expireReservationsCommandHandler.handle(new ExpireReservationsCommand(orderIds));
             return true;
         } catch (RuntimeException ex) {
-            log.error("Could not expire the reservations of orders {}", orderIds, ex);
+            if (orderIds.size() > 1) {
+                log.warn("Could not expire {} reservations together, trying one by one: {}", orderIds.size(),
+                        ex.getMessage());
+            } else {
+                log.error("Could not expire the reservation of order {}", orderIds.getFirst(), ex);
+            }
             return false;
         }
     }

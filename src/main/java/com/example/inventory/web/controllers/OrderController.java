@@ -83,7 +83,7 @@ public class OrderController {
     @Operation(summary = "Create a new order", description = "Creates a pending order and reserves its units for 15 minutes. All lines are reserved, or none.")
     @ApiResponse(responseCode = "201", description = "Order created")
     @ApiResponse(responseCode = "400", description = "Invalid request body or unknown product")
-    @ApiResponse(responseCode = "409", description = "Not enough stock available",
+    @ApiResponse(responseCode = "409", description = "Not enough stock available, or the order kept colliding with other changes and can be sent again",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     public ResponseEntity<com.example.inventory.web.dto.OrderResponse> createOrder(
@@ -147,7 +147,7 @@ public class OrderController {
     @PostMapping("/orders/{id}/payment")
     @Operation(summary = "Process payment for an order", description = "Transitions a pending order to a paid state and takes its units out of stock.")
     @ApiResponse(responseCode = "200", description = "Payment processed")
-    @ApiResponse(responseCode = "409", description = "The reservation expired or the order is not pending",
+    @ApiResponse(responseCode = "409", description = "The reservation expired, the order is not pending, or the payment kept colliding with other changes and can be sent again. The message says which",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     @ApiResponse(responseCode = "404", description = "No such order for this user",
@@ -164,7 +164,7 @@ public class OrderController {
     @PostMapping("/orders/{id}/cancel")
     @Operation(summary = "Cancel an order", description = "Cancels an order when allowed by the domain lifecycle and makes its units available again.")
     @ApiResponse(responseCode = "200", description = "Order cancelled")
-    @ApiResponse(responseCode = "409", description = "The order is not pending",
+    @ApiResponse(responseCode = "409", description = "The order is not pending, or the request kept colliding with other changes and can be sent again. The message says which",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     @ApiResponse(responseCode = "404", description = "No such order for this user",

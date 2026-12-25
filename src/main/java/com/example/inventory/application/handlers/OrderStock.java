@@ -11,8 +11,9 @@ import com.example.inventory.domain.repositories.ProductRepository;
 import com.example.inventory.domain.valueobjects.OrderItem;
 
 /**
- * Moves the stock behind an order. Call it inside the transaction that changes the order. Products are
- * always changed in id order, so that two orders for the same products cannot block each other.
+ * Moves the stock behind an order. Call it inside the transaction that changes the order, after saving an
+ * order that already existed: whoever loses a race for the order then finds out before touching stock.
+ * Products are always locked in id order, so that two orders for the same products cannot block each other.
  */
 final class OrderStock {
 
@@ -31,12 +32,12 @@ final class OrderStock {
 
     /** A product that no longer exists has nothing to give back, and must not keep an order open. */
     static void release(ProductRepository productRepository, List<Order> orders) {
-        quantities(orders).forEach((productId, quantity) -> productRepository.findById(productId)
+        quantities(orders).forEach((productId, quantity) -> productRepository.findByIdForUpdate(productId)
                 .ifPresent(product -> productRepository.save(product.release(quantity))));
     }
 
     private static Product load(ProductRepository productRepository, String productId) {
-        return productRepository.findById(productId)
+        return productRepository.findByIdForUpdate(productId)
                 .orElseThrow(() -> new IllegalStateException("Product no longer exists: " + productId));
     }
 

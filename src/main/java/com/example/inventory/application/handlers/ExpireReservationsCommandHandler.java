@@ -36,8 +36,8 @@ public class ExpireReservationsCommandHandler {
                     .filter(order -> order.isReservationExpired(now))
                     .toList();
             expired.forEach(Order::expireReservation);
-            OrderStock.release(productRepository, expired);
             orderRepository.saveAll(expired);
+            OrderStock.release(productRepository, expired);
             expired.forEach(eventPublisher::publishEventsOf);
             return null;
         });

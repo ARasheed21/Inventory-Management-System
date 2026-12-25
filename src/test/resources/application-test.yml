@@ -14,3 +14,8 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.H2Dialect
+
+# Tests run the job themselves; the timer would race with them
+inventory:
+  reservation-timeout:
+    initial-delay: 86400000

@@ -5,7 +5,7 @@ Maintainer-facing gates for publishing a release. Every item must be checked bef
 ## 1. Verification gates
 
 - [ ] `mvn clean verify` passes from a clean working tree (no stale build artifacts)
-- [ ] Full test suite is green (current baseline: 165 tests)
+- [ ] Full test suite is green (current baseline: 223 tests)
 - [ ] Performance benchmark (`ReservationTimeoutBenchmarkTest`) passes within threshold
 - [ ] No compilation warnings introduced in changed modules
 

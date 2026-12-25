@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
@@ -64,13 +65,13 @@ class ConcurrentOrdersIntegrationTest {
         assertStock("DESK", 2, 2);
     }
 
-    /** Each buyer can lose at most three races, and an order is tried five times. */
+    /** Far more buyers than an order has attempts, so they must queue for the product instead of racing for it. */
     @RepeatedTest(5)
-    void fourBuyersAreAllServedWhenThereIsEnough() throws Exception {
-        List<Integer> statuses = atOnce(Collections.nCopies(4, () -> order("LAMP", 2)));
+    void tenBuyersAreAllServedWhenThereIsEnough() throws Exception {
+        List<Integer> statuses = atOnce(Collections.nCopies(10, () -> order("LAMP", 1)));
 
-        assertEquals(List.of(201, 201, 201, 201), statuses);
-        assertStock("LAMP", 10, 8);
+        assertEquals(Collections.nCopies(10, 201), statuses);
+        assertStock("LAMP", 10, 10);
     }
 
     @RepeatedTest(5)
@@ -87,6 +88,27 @@ class ConcurrentOrdersIntegrationTest {
         boolean paid = statuses.get(0) == 200;
         assertEquals(paid ? "PAID" : "CANCELLED", orderRepository.findById(orderId).orElseThrow().getStatus().name());
         assertStock("LAMP", paid ? 7 : 10, 0);
+    }
+
+    /** The slower request must learn that the order is paid, not that its units are gone. */
+    @RepeatedTest(5)
+    void payingTwiceAtOncePaysOnceAndExplainsWhy() throws Exception {
+        String orderId = objectMapper.readTree(perform("/api/orders", body("LAMP", 3)).getContentAsString())
+                .get("id").asText();
+        List<String> refusals = Collections.synchronizedList(new ArrayList<>());
+        Callable<Integer> pay = () -> {
+            MockHttpServletResponse response = perform("/api/orders/" + orderId + "/payment", "");
+            if (response.getStatus() != 200) {
+                refusals.add(objectMapper.readTree(response.getContentAsString()).get("message").asText());
+            }
+            return response.getStatus();
+        };
+
+        List<Integer> statuses = atOnce(List.of(pay, pay));
+
+        assertEquals(1, Collections.frequency(statuses, 200), statuses.toString());
+        assertEquals(List.of("cannot transition from PAID to PAID"), refusals);
+        assertStock("LAMP", 7, 0);
     }
 
     @RepeatedTest(3)
@@ -136,10 +158,14 @@ class ConcurrentOrdersIntegrationTest {
     }
 
     private int send(String path, String body) throws Exception {
+        return perform(path, body).getStatus();
+    }
+
+    private MockHttpServletResponse perform(String path, String body) throws Exception {
         return mockMvc.perform(post(path)
                 .header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body)).andReturn().getResponse().getStatus();
+                .content(body)).andReturn().getResponse();
     }
 
     private static String body(String productId, int quantity) {

@@ -34,8 +34,8 @@ public class CancelOrderCommandHandler {
     private OrderResponse cancel(CancelOrderCommand command) {
         Order order = OrderAccess.load(orderRepository, command.orderId(), command.requester());
         order.cancel();
-        OrderStock.release(productRepository, List.of(order));
         orderRepository.save(order);
+        OrderStock.release(productRepository, List.of(order));
         eventPublisher.publishEventsOf(order);
         return new OrderResponse(order.getId(), order.getCustomerId(), order.getStatus().name(),
                 order.getItems().stream()

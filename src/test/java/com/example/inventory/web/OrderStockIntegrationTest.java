@@ -91,6 +91,7 @@ class OrderStockIntegrationTest {
     void anOrderThatCannotBeFilledCompletelyReservesNothing() throws Exception {
         order(line("DESK", 1), line("LAMP", 11)).andExpect(status().isConflict());
         order(line("DESK", 1), line("UNKNOWN", 1)).andExpect(status().isBadRequest());
+        order(line("DESK", 1), "{\"quantity\":1}").andExpect(status().isBadRequest());
 
         expectStock("DESK", 2, 2);
         expectStock("LAMP", 10, 10);

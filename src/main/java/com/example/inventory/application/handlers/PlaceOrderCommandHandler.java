@@ -17,7 +17,9 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class PlaceOrderCommandHandler {
@@ -41,11 +43,11 @@ public class PlaceOrderCommandHandler {
     }
 
     private OrderResponse place(CreateOrderRequest request) {
+        Map<String, Product> products = lockProducts(request);
         List<OrderItem> items = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
         for (CreateOrderItemRequest itemRequest : request.items()) {
-            Product product = productRepository.findById(itemRequest.productId())
-                    .orElseThrow(() -> new IllegalArgumentException("Product not found: " + itemRequest.productId()));
+            Product product = products.get(itemRequest.productId());
             items.add(new OrderItem(product.getId(), itemRequest.quantity(), product.getPrice(),
                     SKU.of(product.getId())));
             total = total.add(product.getPrice().amount().multiply(BigDecimal.valueOf(itemRequest.quantity())));
@@ -58,6 +60,15 @@ public class PlaceOrderCommandHandler {
         eventPublisher.publishEventsOf(order);
         return new OrderResponse(order.getId(), order.getCustomerId(), order.getStatus().name(), total, "USD",
                 order.getCreatedAt(), order.getReservedUntil());
+    }
+
+    /** In id order, like every other change to stock. */
+    private Map<String, Product> lockProducts(CreateOrderRequest request) {
+        Map<String, Product> products = new HashMap<>();
+        request.items().stream().map(CreateOrderItemRequest::productId).distinct().sorted()
+                .forEach(productId -> products.put(productId, productRepository.findByIdForUpdate(productId)
+                        .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId))));
+        return products;
     }
 
     private void validateRequest(CreateOrderRequest request) {

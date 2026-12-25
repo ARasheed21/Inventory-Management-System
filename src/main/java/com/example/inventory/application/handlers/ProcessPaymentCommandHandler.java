@@ -40,12 +40,12 @@ public class ProcessPaymentCommandHandler {
         try {
             ensurePayable(order);
             order.pay();
+            orderRepository.save(order);
             OrderStock.deduct(productRepository, order);
         } catch (IllegalStateException ex) {
             paymentFailureNotifier.notifyPaymentFailed(order.getId(), order.getCustomerId(), ex.getMessage());
             throw ex;
         }
-        orderRepository.save(order);
         eventPublisher.publishEventsOf(order);
         return toResponse(order);
     }

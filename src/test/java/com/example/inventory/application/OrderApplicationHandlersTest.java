@@ -206,6 +206,11 @@ class OrderApplicationHandlersTest {
         }
 
         @Override
+        public Optional<Product> findByIdForUpdate(String id) {
+            return findById(id);
+        }
+
+        @Override
         public List<Product> findAll() {
             return List.copyOf(products);
         }

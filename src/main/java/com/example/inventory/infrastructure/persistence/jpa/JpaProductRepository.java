@@ -33,6 +33,12 @@ public class JpaProductRepository implements ProductRepository {
     }
 
     @Override
+    @Transactional
+    public Optional<Product> findByIdForUpdate(String id) {
+        return productJpaEntityRepository.findByExternalIdForUpdate(id).map(productJpaMapper::toDomain);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<Product> findAll() {
         return productJpaEntityRepository.findAll().stream().map(productJpaMapper::toDomain).toList();
