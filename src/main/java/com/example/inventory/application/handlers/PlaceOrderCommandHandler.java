@@ -5,6 +5,7 @@ import com.example.inventory.application.commands.PlaceOrderCommand;
 import com.example.inventory.application.dto.CreateOrderItemRequest;
 import com.example.inventory.application.dto.CreateOrderRequest;
 import com.example.inventory.application.dto.OrderResponse;
+import com.example.inventory.application.ports.DomainEventPublisher;
 import com.example.inventory.domain.entities.Order;
 import com.example.inventory.domain.entities.Product;
 import com.example.inventory.domain.repositories.OrderRepository;
@@ -23,12 +24,14 @@ public class PlaceOrderCommandHandler {
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
     private final RetryingTransaction transaction;
+    private final DomainEventPublisher eventPublisher;
 
     public PlaceOrderCommandHandler(OrderRepository orderRepository, ProductRepository productRepository,
-            RetryingTransaction transaction) {
+            RetryingTransaction transaction, DomainEventPublisher eventPublisher) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.transaction = transaction;
+        this.eventPublisher = eventPublisher;
     }
 
     public OrderResponse handle(PlaceOrderCommand command) {
@@ -52,6 +55,7 @@ public class PlaceOrderCommandHandler {
                 new Address("Default Street", "Default City", "Default State", "00000", "US"));
         OrderStock.reserve(productRepository, order);
         orderRepository.save(order);
+        eventPublisher.publishEventsOf(order);
         return new OrderResponse(order.getId(), order.getCustomerId(), order.getStatus().name(), total, "USD",
                 order.getCreatedAt(), order.getReservedUntil());
     }

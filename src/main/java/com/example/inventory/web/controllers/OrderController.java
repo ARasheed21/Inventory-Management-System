@@ -191,7 +191,6 @@ public class OrderController {
             @Parameter(description = "Unique order identifier") @PathVariable("id") String id) {
         OrderResponse orderResponse = shipOrderCommandHandler.handle(
                 new com.example.inventory.application.commands.ShipOrderCommand(id));
-        orderWebSocketService.publishOrderUpdate(id, Map.of("orderId", id, "status", orderResponse.status()));
         return ResponseEntity.ok(orderMapper.toWebResponse(orderResponse));
     }
 
@@ -203,7 +202,6 @@ public class OrderController {
             @Parameter(description = "Unique order identifier") @PathVariable("id") String id) {
         OrderResponse orderResponse = deliverOrderCommandHandler.handle(
                 new com.example.inventory.application.commands.DeliverOrderCommand(id));
-        orderWebSocketService.publishOrderUpdate(id, Map.of("orderId", id, "status", orderResponse.status()));
         return ResponseEntity.ok(orderMapper.toWebResponse(orderResponse));
     }
 

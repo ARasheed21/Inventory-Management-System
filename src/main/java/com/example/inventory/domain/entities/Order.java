@@ -119,7 +119,7 @@ public class Order {
         }
         this.status = OrderStatus.CANCELLED;
         this.updatedAt = Instant.now();
-        this.domainEvents.add(new ReservationExpiredEvent(id, this.updatedAt));
+        this.domainEvents.add(new ReservationExpiredEvent(id, customerId, this.updatedAt));
     }
 
     public boolean isReservationExpired(Instant now) {

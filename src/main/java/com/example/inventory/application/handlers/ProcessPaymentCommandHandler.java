@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import com.example.inventory.application.RetryingTransaction;
 import com.example.inventory.application.commands.ProcessPaymentCommand;
 import com.example.inventory.application.dto.OrderResponse;
+import com.example.inventory.application.ports.DomainEventPublisher;
 import com.example.inventory.application.ports.PaymentFailureNotifier;
 import com.example.inventory.domain.entities.Order;
 import com.example.inventory.domain.repositories.OrderRepository;
@@ -17,13 +18,16 @@ public class ProcessPaymentCommandHandler {
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
     private final RetryingTransaction transaction;
+    private final DomainEventPublisher eventPublisher;
     private final PaymentFailureNotifier paymentFailureNotifier;
 
     public ProcessPaymentCommandHandler(OrderRepository orderRepository, ProductRepository productRepository,
-            RetryingTransaction transaction, PaymentFailureNotifier paymentFailureNotifier) {
+            RetryingTransaction transaction, DomainEventPublisher eventPublisher,
+            PaymentFailureNotifier paymentFailureNotifier) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.transaction = transaction;
+        this.eventPublisher = eventPublisher;
         this.paymentFailureNotifier = paymentFailureNotifier;
     }
 
@@ -42,6 +46,7 @@ public class ProcessPaymentCommandHandler {
             throw ex;
         }
         orderRepository.save(order);
+        eventPublisher.publishEventsOf(order);
         return toResponse(order);
     }
 
