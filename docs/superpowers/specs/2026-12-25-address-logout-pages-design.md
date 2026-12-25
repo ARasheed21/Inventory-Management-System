@@ -1,6 +1,6 @@
 # Delivery address, logout and order pages (phase 4, part 1) design
 
-Status: waiting for approval
+Status: approved on 2026-12-25
 
 ## Why
 
@@ -46,7 +46,7 @@ before the app is updated:
 - Order responses contain `shippingAddress` and `items` (`productId`, `productName`, `sku`, `quantity`, `unitPrice`).
   The owner, admins and the warehouse see them.
 - The address and the product names are copied into the order when it is placed and do not change afterwards.
-- Migration `V3` adds the columns. Orders from before get "Unknown".
+- Migration `V3` adds the columns, `V4` the indexes for the lists. Orders from before get "Unknown".
 
 ### 2. Logout and login sessions
 
@@ -57,13 +57,14 @@ before the app is updated:
   once on a bad connection do not log the customer out.
 - `POST /auth/logout` with the refresh token ends the session. It always answers 204, also for an unknown token.
 - Other devices stay logged in. A session ends by itself after 7 days without a refresh, as today.
-- Migration `V4` adds the table. Everybody has to log in once after the upgrade.
+- Migration `V5` adds the table. Everybody has to log in once after the upgrade.
 
 ### 3. Pages
 
 - `GET /orders` and `GET /fulfillment/orders` take `page` (from 0) and `size` (1 to 100, default 20), and return
   `content`, `total`, `page` and `size`, like products.
-- `/orders` shows the newest first. The fulfillment queue shows the oldest first, so nothing waits forever.
+- `/orders` shows the newest first. The fulfillment queue shows the oldest first, so nothing waits
+  forever. Delivered orders are left out unless `status=DELIVERED` is sent; otherwise they would fill the first pages.
 - The database does the filtering, sorting and paging, with indexes for both lists. An unknown `status` is 400 instead
   of an empty list.
 

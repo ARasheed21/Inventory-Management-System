@@ -33,26 +33,26 @@ order repository searches with filters and pages. `LoginSessions` in `infrastruc
 `OrderJpaEntity`, `OrderItemJpaEntity`, `OrderJpaMapper`, all order handlers, `V3__order_details.sql`. Test:
 `web/OrderDetailsIntegrationTest`.
 
-- [ ] Tests: the address and items come back from create, get, list and queue; a later product rename does not change the
+- [x] Tests: the address and items come back from create, get, list and queue; a later product rename does not change the
       order; each missing or invalid field is 400; another customer gets 404, the warehouse sees them in the queue.
-- [ ] `OrderItem(productId, productName, quantity, unitPrice, sku)`; no default address in production code.
+- [x] `OrderItem(productId, productName, quantity, unitPrice, sku)`; no default address in production code.
 
 ### Task 2: Pages
 
 **Files:** `OrderRepository.search`, `JpaOrderRepository`, `ListOrdersQueryHandler`, `GetFulfillmentQueueQueryHandler`,
 `OrderPage`, web `OrderListResponse`, `OrderController`. Test: `web/OrderPagesIntegrationTest`.
 
-- [ ] Tests: newest first, oldest first in the queue, page and total, limits, filters, own orders only, unknown status 400,
+- [x] Tests: newest first, oldest first in the queue, page and total, limits, filters, own orders only, unknown status 400,
       number of queries does not grow with the page.
-- [ ] Without a status the queue holds open work: `PAID` and `SHIPPED`. `DELIVERED` needs the filter.
-- [ ] Remove `findAll` and `findByCustomerId` from `OrderRepository`.
+- [x] Without a status the queue holds open work: `PAID` and `SHIPPED`. `DELIVERED` needs the filter.
+- [x] Remove `findAll` and `findByCustomerId` from `OrderRepository`.
 
 ### Task 3: Login sessions
 
 **Files:** `LoginSessionJpaEntity` and repository, `LoginSessions`, `JwtService`, `AuthController`,
-`V4__login_sessions.sql`. Test: `web/LoginSessionIntegrationTest`.
+`V5__login_sessions.sql`. Test: `web/LoginSessionIntegrationTest`.
 
-- [ ] `AuthResponse start(RegisteredUser)`, `Optional<AuthResponse> refresh(RegisteredUser, Jwt)`, `void end(Jwt)`.
-- [ ] Tests: the list in the spec, and an account deletion ends its sessions.
+- [x] `AuthResponse start(RegisteredUser)`, `Optional<AuthResponse> refresh(String refreshToken)`, `void end(String refreshToken)`.
+- [x] Tests: the list in the spec, and an account deletion ends its sessions.
 
 ### Task 4: Contract, documents, review, pull request

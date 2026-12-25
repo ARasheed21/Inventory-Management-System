@@ -15,10 +15,10 @@ public record ShippingAddress(
         @NotBlank(message = "city is required")
         @Size(max = 255, message = "city must be at most 255 characters") String city,
 
-        @Schema(description = "State, province or governorate", example = "Cairo Governorate", nullable = true)
+        @Schema(description = "State, province or governorate", example = "Cairo Governorate")
         @Size(max = 255, message = "state must be at most 255 characters") String state,
 
-        @Schema(description = "Postal code", example = "11511", nullable = true)
+        @Schema(description = "Postal code", example = "11511")
         @Size(max = 255, message = "postalCode must be at most 255 characters") String postalCode,
 
         @Schema(description = "Two-letter country code (ISO 3166-1 alpha-2)", example = "EG")

@@ -1,5 +1,6 @@
 package com.example.inventory.infrastructure.security;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -18,6 +19,8 @@ import com.example.inventory.web.dto.AuthResponse;
 
 @Component
 public class JwtService {
+
+    static final String SESSION_CLAIM = "sid";
 
     private final JwtEncoder jwtEncoder;
     private final JwtDecoder refreshTokenDecoder;
@@ -39,7 +42,8 @@ public class JwtService {
                 : JwsHeader.with(MacAlgorithm.HS256).build();
     }
 
-    public AuthResponse generateTokens(UserRegistry.RegisteredUser user) {
+    /** The refresh token names its login session and itself. */
+    AuthResponse generateTokens(UserRegistry.RegisteredUser user, String sessionId, String refreshTokenId) {
         Instant now = Instant.now();
         List<String> roles = user.roles().stream()
                 .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
@@ -58,11 +62,17 @@ public class JwtService {
                 .subject(user.username())
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(refreshTokenExpirationSeconds))
+                .id(refreshTokenId)
+                .claim(SESSION_CLAIM, sessionId)
                 .claim("userId", user.id())
                 .claim(TokenTypeValidator.CLAIM, TokenTypeValidator.REFRESH)
                 .build())).getTokenValue();
 
         return new AuthResponse(accessToken, refreshToken, accessTokenExpirationSeconds);
+    }
+
+    Duration refreshTokenLifetime() {
+        return Duration.ofSeconds(refreshTokenExpirationSeconds);
     }
 
     /** Fails with a JwtException for anything but a valid, unexpired refresh token. */

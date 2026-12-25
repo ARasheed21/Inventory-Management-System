@@ -81,7 +81,7 @@ class DatabaseMigrationTest {
 
     @Test
     void theUpgradedDatabaseFitsTheEntities() {
-        assertThatThrownBy(this::validateWithHibernate).hasStackTraceContaining("missing column [");
+        assertThatThrownBy(this::validateWithHibernate).hasStackTraceContaining("Schema-validation: missing");
 
         settings().load().migrate();
 
