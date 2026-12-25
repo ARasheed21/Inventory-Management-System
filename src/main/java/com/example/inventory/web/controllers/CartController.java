@@ -24,7 +24,7 @@ import com.example.inventory.web.dto.CartItemRequest;
 import com.example.inventory.web.dto.CartResponse;
 
 @RestController
-@RequestMapping({ "/api/cart", "/cart" })
+@RequestMapping("/cart")
 @Tag(name = "Cart", description = "Shopping-cart endpoints scoped to the authenticated customer")
 public class CartController {
 

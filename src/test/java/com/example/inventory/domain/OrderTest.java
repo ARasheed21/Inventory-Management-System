@@ -3,6 +3,7 @@ package com.example.inventory.domain;
 import org.junit.jupiter.api.Test;
 
 import com.example.inventory.domain.entities.Order;
+import com.example.inventory.domain.events.ReservationExpiredEvent;
 import com.example.inventory.domain.valueobjects.Money;
 import com.example.inventory.domain.valueobjects.OrderItem;
 import com.example.inventory.domain.valueobjects.OrderStatus;
@@ -75,6 +76,27 @@ class OrderTest {
         Order order = createDefaultOrder();
 
         assertTrue(order.isReservationExpired(order.getReservedUntil().plusSeconds(1)));
+    }
+
+    @Test
+    void expiringAReservationCancelsTheOrderAndTellsItsOwner() {
+        Order order = createDefaultOrder();
+
+        order.expireReservation();
+
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        ReservationExpiredEvent event = (ReservationExpiredEvent) order.getDomainEvents().getLast();
+        assertEquals("order-2", event.orderId());
+        assertEquals("customer-2", event.customerId());
+    }
+
+    @Test
+    void aPaidOrderHasNoReservationLeftToExpire() {
+        Order order = createDefaultOrder();
+        order.pay();
+
+        assertThrows(IllegalStateException.class, order::expireReservation);
+        assertFalse(order.isReservationExpired(order.getReservedUntil().plusSeconds(1)));
     }
 
     @Test

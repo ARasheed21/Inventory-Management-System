@@ -30,7 +30,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
 @RestController
-@RequestMapping("/api/admin/audit")
+@RequestMapping("/admin/audit")
 @Tag(name = "Audit", description = "Admin audit-history endpoints")
 public class AuditHistoryController {
 

@@ -44,7 +44,7 @@ class TokenMisuseIntegrationTest {
 
     @BeforeEach
     void login() throws Exception {
-        JsonNode tokens = objectMapper.readTree(mockMvc.perform(post("/auth/login")
+        JsonNode tokens = objectMapper.readTree(mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"username\":\"customer\",\"password\":\"customer\"}"))
                 .andExpect(status().isOk())
@@ -57,7 +57,7 @@ class TokenMisuseIntegrationTest {
     void refreshTokenIsRefusedAsAnAccessToken() throws Exception {
         mockMvc.perform(get("/api/orders").header("Authorization", "Bearer " + refreshToken))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/auth/me").header("Authorization", "Bearer " + refreshToken))
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + refreshToken))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -65,7 +65,7 @@ class TokenMisuseIntegrationTest {
     void refreshTokenDiesWithItsAccountEvenIfTheUsernameIsReused() throws Exception {
         String username = "user-" + UUID.randomUUID();
         AccountJpaEntity first = accounts.save(account(username));
-        String oldToken = objectMapper.readTree(mockMvc.perform(post("/auth/login")
+        String oldToken = objectMapper.readTree(mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"username\":\"" + username + "\",\"password\":\"s3cret-pass\"}"))
                 .andExpect(status().isOk())
@@ -74,7 +74,7 @@ class TokenMisuseIntegrationTest {
         accounts.delete(first);
         accounts.save(account(username));
 
-        mockMvc.perform(post("/auth/refresh")
+        mockMvc.perform(post("/api/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"refreshToken\":\"" + oldToken + "\"}"))
                 .andExpect(status().isUnauthorized());
@@ -87,7 +87,7 @@ class TokenMisuseIntegrationTest {
 
     @Test
     void accessTokenIsRefusedAsARefreshToken() throws Exception {
-        mockMvc.perform(post("/auth/refresh")
+        mockMvc.perform(post("/api/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"refreshToken\":\"" + accessToken + "\"}"))
                 .andExpect(status().isUnauthorized());

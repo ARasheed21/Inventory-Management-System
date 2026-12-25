@@ -23,6 +23,8 @@ server:
     context-path: /api
 
 springdoc:
+  # The same contract on every machine, so that CI can compare it
+  writer-with-order-by-keys: true
   api-docs:
     path: /v3/api-docs
   swagger-ui:

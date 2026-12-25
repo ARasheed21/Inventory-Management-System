@@ -26,3 +26,7 @@ jobs:
         run: mvn -B --no-transfer-progress clean verify
         env:
           TEST_DB_URL: jdbc:tc:postgresql:16:///inventory?TC_DAEMON=true
+
+      # The tests above wrote the contract again from the code
+      - name: Check that the committed API contract is current
+        run: git -C contracts diff --exit-code

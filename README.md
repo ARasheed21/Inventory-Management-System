@@ -86,19 +86,13 @@ Demo accounts for development. They are created at startup only under the `dev`,
 
 Outside those profiles no demo accounts exist. Set `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` for the first start. The admin is created only while no admin exists, and the password must meet the registration policy. Remove the settings afterwards.
 
-The base configuration only validates the database schema and does not create it. For an empty database, start once with the profiles `dev,prod`: that creates the tables without the demo accounts.
-
 > A database that was ever started with `dev` alone holds `admin/admin`, `warehouse/warehouse` and `customer/customer`. A real server refuses to start while one of them still has its demo password. Delete them (`DELETE FROM accounts WHERE username IN ('admin', 'warehouse', 'customer')`) and set a new `JWT_SECRET`, which also ends every session that was open with them.
 
-### Upgrading an existing PostgreSQL database
+### Database upgrades
 
-Stock reservations need a new column, filled once from the orders that are still pending. Stop the application, then run [`docs/sql/2026-12-25-stock-reservations.sql`](docs/sql/2026-12-25-stock-reservations.sql). With the Docker database, in PowerShell:
+The application creates and upgrades its tables itself when it starts, on every profile, with the Flyway migrations in `src/main/resources/db/migration`. A database from before Flyway is recognized and upgraded from there. Back it up first.
 
-```powershell
-Get-Content docs/sql/2026-12-25-stock-reservations.sql | docker compose exec -T postgres psql -U inventory -d inventory_db
-```
-
-Orders paid before the upgrade never reduced `quantityInStock`, so check those numbers against the shelf. New databases and the H2 profile need nothing.
+The upgrade to stock reservations adds a column and fills it once from the orders that are still pending. Stop every older version of the application before you start the new one. Orders paid before the upgrade never reduced `quantityInStock`, so check those numbers against the shelf.
 
 ## Manual API walkthrough
 
@@ -350,11 +344,19 @@ Notes:
 
 ## Run the tests
 
-Full suite (223 tests, uses H2 automatically):
+Full suite (262 tests, uses H2 automatically):
 
 ```bash
 mvn test
 ```
+
+The same tests on PostgreSQL 16, as GitHub Actions runs them for every push and pull request (needs Docker), in PowerShell:
+
+```powershell
+$env:TEST_DB_URL = "jdbc:tc:postgresql:16:///inventory?TC_DAEMON=true"; mvn clean verify; Remove-Item Env:TEST_DB_URL
+```
+
+`mvn clean verify` also fails when tests cover less than 95% of the domain layer.
 
 Focused integration test:
 
@@ -382,7 +384,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (223 tests)
+- `src/test/java` — unit and integration tests (262 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)
@@ -391,7 +393,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 
 ## Notes
 
-- The `dev` profile auto-creates/updates the database schema (`ddl-auto: update`).
+- To change the database, add a new file `V<next number>__<what>.sql` to `src/main/resources/db/migration`. Never edit one that was released. Hibernate only checks that tables and entities match.
 - Error responses always follow the same JSON shape so clients can centralize handling.
 - For production: set a strong `JWT_SECRET` (the app refuses to start without one outside the development profiles), restrict `cors.allowed-origins`, and use PostgreSQL rather than H2.
 - Login attempts are rate-limited per username: after 5 failures within 60s (configurable), even correct passwords return `429` until the window expires.

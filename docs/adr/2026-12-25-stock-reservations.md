@@ -30,7 +30,7 @@ edit would silently break it. A table of reservations was rejected as more than 
 
 - The counter repeats what the pending orders say, so every change to an order's status must go through a
   handler that moves stock. Changing the status in SQL leaves the counter wrong.
-- Existing databases need `docs/sql/2026-12-25-stock-reservations.sql` once.
+- Existing databases are upgraded by the migration `V2__stock_reservations.sql`.
 - Every reservation, payment and release adds a revision to the product's audit history. The history endpoint has no
   paging yet, so it grows with sales.
 - A push that fails after commit is lost. Clients re-fetch over REST, as the WebSocket contract says.

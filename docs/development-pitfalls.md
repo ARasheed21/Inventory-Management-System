@@ -77,12 +77,16 @@
 - Handlers must throw `ResourceNotFoundException` (not IllegalArgumentException) for missing
   entities so clients get 404, not 400.
 
-### 3.3 H2 seeded timestamps skew by the JVM timezone offset
-- Fixtures using `DATEADD('MINUTE', -5, CURRENT_TIMESTAMP)` read back shifted (~+3h here), so
-  "5 minutes ago" appears to be in the future.
-- **Rule**: for fixtures that must be expired/past, seed >= 4 hours back
-  (`DATEADD('MINUTE', -240, CURRENT_TIMESTAMP)`), or create data through the public API and
-  trigger time-dependent behavior by invoking the job bean directly.
+### 3.3 SQL must run on H2 and PostgreSQL
+- Tests use H2 on a PC and PostgreSQL on GitHub. Write `CURRENT_TIMESTAMP - INTERVAL '5' MINUTE`, not
+  `DATEADD`, and leave the dialect and driver to Spring Boot.
+- Time columns are `TIMESTAMP(6) WITH TIME ZONE`. Without the time zone, seeded times read back shifted by
+  the offset of the PC.
+- `mvn test` proves H2 only. Locks and types can differ, so wait for the GitHub run before merging.
+
+### 3.3a MockMvc ignores the context path
+- `ApiBaseAddress` in the tests adds it, so tests use the same `/api/...` addresses as clients. Controllers
+  must not repeat `/api`, or the route ends up under `/api/api`.
 
 ### 3.4 Envers audit queries return Object[] tuples
 - `forRevisionsOfEntity(entity, false, true)` yields `Object[] {entity, AuditRevisionEntity,

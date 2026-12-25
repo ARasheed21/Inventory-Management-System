@@ -148,7 +148,7 @@ A user story or task is **done** when all of the following are satisfied:
 | **E2E** | Yes – one full flow (place → pay → ship → deliver) | `@SpringBootTest` + Testcontainers |
 
 ### 7.2 Coverage Hard Gate
-- **Domain layer** must have **≥ 95% line coverage** (verified by JaCoCo).
+- **Domain layer** must have **≥ 95% line coverage** (`mvn verify` fails below it).
 - Application layer ≥ 80% (recommended, not enforced).
 - Other layers ≥ 50% (no hard gate, but encouraged).
 
@@ -186,7 +186,7 @@ Although there is only one developer, every commit must satisfy the following be
 
 - [ ] **Architecture**: No violation of Hexagonal layering (domain independent of Spring/JPA).
 - [ ] **Tests**: New/changed logic has corresponding unit/integration tests.
-- [ ] **Coverage**: Domain coverage remains ≥ 95% (run `mvn jacoco:report`).
+- [ ] **Coverage**: Domain coverage remains ≥ 95% (`mvn clean verify` checks it).
 - [ ] **Commit message**: Follows Conventional Commits.
 - [ ] **Swagger**: New/updated endpoints include OpenAPI annotations.
 - [ ] **Documentation**: ADR created if a significant decision was made.

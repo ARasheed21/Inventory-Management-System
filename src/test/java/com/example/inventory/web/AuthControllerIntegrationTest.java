@@ -29,7 +29,7 @@ class AuthControllerIntegrationTest {
 
     @Test
     void shouldAuthenticateAndRefreshTokens() throws Exception {
-        MvcResult loginResult = mockMvc.perform(post("/auth/login")
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -46,12 +46,12 @@ class AuthControllerIntegrationTest {
         String accessToken = loginPayload.get("accessToken").asText();
         String refreshToken = loginPayload.get("refreshToken").asText();
 
-        mockMvc.perform(get("/auth/me")
+        mockMvc.perform(get("/api/auth/me")
                 .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("customer"));
 
-        mockMvc.perform(post("/auth/refresh")
+        mockMvc.perform(post("/api/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(String.format("{\"refreshToken\":\"%s\"}", refreshToken)))
                 .andExpect(status().isOk())
@@ -61,7 +61,7 @@ class AuthControllerIntegrationTest {
 
     @Test
     void shouldRejectInvalidRefreshToken() throws Exception {
-        mockMvc.perform(post("/auth/refresh")
+        mockMvc.perform(post("/api/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -76,7 +76,7 @@ class AuthControllerIntegrationTest {
 
     @Test
     void shouldReturnStandardErrorBodyOnBadCredentials() throws Exception {
-        mockMvc.perform(post("/auth/login")
+        mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -91,7 +91,7 @@ class AuthControllerIntegrationTest {
 
     @Test
     void shouldExposeRolePrefixedRolesInMeAndToken() throws Exception {
-        MvcResult loginResult = mockMvc.perform(post("/auth/login")
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
@@ -105,7 +105,7 @@ class AuthControllerIntegrationTest {
         String accessToken = objectMapper.readTree(loginResult.getResponse().getContentAsString())
                 .get("accessToken").asText();
 
-        mockMvc.perform(get("/auth/me")
+        mockMvc.perform(get("/api/auth/me")
                 .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roles[0]").value("ROLE_ADMIN"));
