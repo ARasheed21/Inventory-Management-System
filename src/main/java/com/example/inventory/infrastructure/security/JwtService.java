@@ -42,7 +42,7 @@ public class JwtService {
                 : JwsHeader.with(MacAlgorithm.HS256).build();
     }
 
-    /** The refresh token names its login session and itself. */
+    /** Both tokens name their login session, and the refresh token also itself. */
     AuthResponse generateTokens(UserRegistry.RegisteredUser user, String sessionId, String refreshTokenId) {
         Instant now = Instant.now();
         List<String> roles = user.roles().stream()
@@ -52,6 +52,7 @@ public class JwtService {
                 .subject(user.username())
                 .issuedAt(now)
                 .expiresAt(now.plusSeconds(accessTokenExpirationSeconds))
+                .claim(SESSION_CLAIM, sessionId)
                 .claim("userId", user.id())
                 .claim("email", user.email())
                 .claim("roles", roles)
