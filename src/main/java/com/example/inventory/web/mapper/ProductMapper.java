@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 
 import com.example.inventory.application.commands.CreateProductCommand;
 import com.example.inventory.application.commands.UpdateProductCommand;
+import com.example.inventory.application.dto.ProductImageResponse;
 import com.example.inventory.application.dto.ProductResponse;
 
 @Component
@@ -42,6 +43,11 @@ public class ProductMapper {
                 response.quantityInStock(),
                 response.quantityAvailable(),
                 response.category(),
-                response.version());
+                response.version(),
+                response.images().stream().map(this::toWebImage).toList());
+    }
+
+    public com.example.inventory.web.dto.ProductImageResponse toWebImage(ProductImageResponse image) {
+        return new com.example.inventory.web.dto.ProductImageResponse(image.id(), image.smallUrl(), image.largeUrl());
     }
 }

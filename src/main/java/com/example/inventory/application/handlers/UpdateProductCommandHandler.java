@@ -14,10 +14,13 @@ import com.example.inventory.domain.valueobjects.Money;
 public class UpdateProductCommandHandler {
     private final ProductRepository productRepository;
     private final RetryingTransaction transaction;
+    private final ProductResponses productResponses;
 
-    public UpdateProductCommandHandler(ProductRepository productRepository, RetryingTransaction transaction) {
+    public UpdateProductCommandHandler(ProductRepository productRepository, RetryingTransaction transaction,
+            ProductResponses productResponses) {
         this.productRepository = productRepository;
         this.transaction = transaction;
+        this.productResponses = productResponses;
     }
 
     public ProductResponse handle(UpdateProductCommand command) {
@@ -38,7 +41,7 @@ public class UpdateProductCommandHandler {
                 Money.of(request.price(), request.currency()), request.quantityInStock(),
                 request.category() != null ? request.category() : existing.getCategory());
         Product saved = productRepository.save(updated);
-        return ProductResponse.from(saved);
+        return productResponses.of(saved);
     }
 
     private void validateRequest(UpdateProductRequest request) {

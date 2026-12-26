@@ -14,9 +14,11 @@ import com.example.inventory.domain.valueobjects.Money;
 @Component
 public class CreateProductCommandHandler {
     private final ProductRepository productRepository;
+    private final ProductResponses productResponses;
 
-    public CreateProductCommandHandler(ProductRepository productRepository) {
+    public CreateProductCommandHandler(ProductRepository productRepository, ProductResponses productResponses) {
         this.productRepository = productRepository;
+        this.productResponses = productResponses;
     }
 
     public ProductResponse handle(CreateProductCommand command) {
@@ -26,7 +28,7 @@ public class CreateProductCommandHandler {
         Product product = new Product(id, request.name(), request.description(),
                 Money.of(request.price(), request.currency()), request.quantityInStock(), 0L, request.category());
         Product saved = productRepository.save(product);
-        return ProductResponse.from(saved);
+        return productResponses.of(saved);
     }
 
     private void validateRequest(CreateProductRequest request) {

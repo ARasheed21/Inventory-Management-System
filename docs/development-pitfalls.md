@@ -65,6 +65,9 @@
 | Exception | Status |
 |---|---|
 | MethodArgumentNotValidException | 400 |
+| HttpMessageNotReadableException, MultipartException, MissingServletRequestPartException | 400 |
+| MaxUploadSizeExceededException | 413 |
+| HttpMediaTypeNotSupportedException | 415 |
 | IllegalArgumentException | 400 |
 | IllegalStateException (domain transition violation) | 409 |
 | ResourceNotFoundException | 404 |
@@ -99,6 +102,23 @@
   cancelling and expiring it fails.
 - Read, decide and save inside one `RetryingTransaction.execute`. Setting `@Version` fields by hand on a
   loaded entity does nothing; repositories compare versions in `save`.
+
+### 3.5a A request keeps its database connection from the first query on
+- Open-in-view is on, and Spring lets the session hold its connection until the response is done. Slow work after a
+  query, such as processing a picture, therefore takes a connection away from everyone else.
+- **Rule**: do slow work before the first query of a request
+  (`anUploadHoldsNoDatabaseConnectionWhileItsPictureIsProcessed` checks it for uploads).
+
+### 3.5b Refused uploads need a real connection to test
+- MockMvc skips the size limit. A real Tomcat hangs up when it refuses an upload larger than `max-swallow-size`, and the
+  client sees a broken connection instead of 413 or 403. Test limits with `RANDOM_PORT`.
+- A path with `permitAll` still answers 401 to an expired token, unless the `bearerTokenResolver` in `SecurityConfig`
+  ignores the token there.
+
+### 3.5c Java trusts picture files too much
+- With metadata, the PNG reader unpacks hidden texts without a limit: a small file can use up the memory.
+- The JPEG reader fills the rest of a cut-off file with gray, and extra scans in a progressive JPEG each cost time.
+- Gray pictures with transparency are drawn too bright. `ThumbnailatorPhotoProcessor` handles all of these.
 
 ### 3.6 Architecture rules affecting placement
 - Hexagonal: application handlers depend on ports (`application/ports` interfaces), never on
