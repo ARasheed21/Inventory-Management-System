@@ -15,6 +15,7 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 - **Audit history** — admin-only revision history for products and orders via `GET /api/admin/audit/products/{id}` and `GET /api/admin/audit/orders/{id}`.
 - **Reserved inventory report** — `GET /api/inventory/reserved` (WAREHOUSE/ADMIN) shows per-product stock, reserved-by-pending-orders, and available quantities.
 - **Real-time updates** — STOMP over WebSocket at `/api/ws` with JWT authentication at CONNECT; user queue `/user/queue/orders`, and per-order topics limited to the owner and staff.
+- **Push messages** — reach the customer while the app is closed: a reminder when 5 minutes are left to pay, and a message when the order is shipped or delivered. A phone registers with `PUT /api/devices/current` and gets messages until that login ends or it sends `DELETE /api/devices/current`. Messages are saved together with the order and sent by a job through Firebase Cloud Messaging, again and again while Google is unreachable. Without a key they are only logged.
 - **Consistent error format** — every error (including security 401/403) returns `{timestamp, status, error, message, path}`.
 - **OpenAPI/Swagger** — interactive docs generated from controller annotations.
 
@@ -362,7 +363,7 @@ Notes:
 
 ## Run the tests
 
-Full suite (404 tests, uses H2 automatically):
+Full suite (459 tests, uses H2 automatically):
 
 ```bash
 mvn test
@@ -392,6 +393,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 | `JWT_SECRET` | `change-me-please` | HS256 signing secret. **Startup fails with the default unless the `dev`, `local` or `test` profile is active (and `prod` is not)** |
 | `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` | empty | First admin account, created outside the development profiles while no admin exists |
 | `jwt.use-rs256` | `false` | Switch to RS256 with PEM keys (`docs/frontend-req/rs256.md`) |
+| `FCM_SERVICE_ACCOUNT` | empty | Path of the key file of a Google service account that may only send messages (role `roles/firebasecloudmessaging.admin`). Keep the file out of the repository. Empty: push messages are only logged. A file that cannot be used stops the start |
 | `cors.allowed-origins` | comma-separated list | Allowed browser origins |
 | `jwt.access-token-expiration-seconds` / `jwt.refresh-token-expiration-seconds` | `900` / `604800` | Token lifetimes |
 | `spring.servlet.multipart.max-file-size` | `10MB` | Largest product photo. The database keeps the smaller copies, not the upload |
@@ -401,10 +403,10 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 
 - `src/main/java/com/example/inventory/domain` — domain entities, value objects, repository interfaces
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
-- `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, scheduled jobs
+- `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, push messages, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (404 tests)
-- `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `prd/frontend-prd.md` (frontend product requirements)
+- `src/test/java` — unit and integration tests (459 tests)
+- `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `push/notifications.md` (push messages on phones), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)
 - `docs/development-pitfalls.md` — build/testing gotchas and project conventions; read before extending the codebase

@@ -44,12 +44,12 @@ public class DeviceController {
 
     @PutMapping
     @Operation(summary = "Receive push messages on this phone", description = "Sends messages about the customer's orders to this phone until the login ends. Send the installation id after every login and whenever it changes; sending it again changes nothing. A phone belongs to the login that registered it last. The messages are described in push/notifications.md.")
-    @ApiResponse(responseCode = "204", description = "This phone receives messages")
+    @ApiResponse(responseCode = "204", description = "This phone receives messages", content = @Content)
     @ApiResponse(responseCode = "400", description = "The installation id is missing or too long",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "401", description = "Not signed in, or the login has ended",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
-    public ResponseEntity<?> register(@Parameter(hidden = true) @AuthenticationPrincipal Jwt token,
+    public ResponseEntity<?> registerDevice(@Parameter(hidden = true) @AuthenticationPrincipal Jwt token,
             @Valid @RequestBody RegisterDeviceRequest request) {
         // Null in a token from before the claim: also 401, so the client gets itself a new one
         String sessionId = token.getClaimAsString(SESSION_CLAIM);
@@ -66,7 +66,7 @@ public class DeviceController {
     @ApiResponse(responseCode = "204", description = "This phone receives no messages, also if it never did")
     @ApiResponse(responseCode = "401", description = "Not signed in",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
-    public ResponseEntity<Void> remove(@Parameter(hidden = true) @AuthenticationPrincipal Jwt token) {
+    public ResponseEntity<Void> removeDevice(@Parameter(hidden = true) @AuthenticationPrincipal Jwt token) {
         removeDeviceCommandHandler.handle(new RemoveDeviceCommand(token.getClaimAsString(SESSION_CLAIM)));
         return ResponseEntity.noContent().build();
     }

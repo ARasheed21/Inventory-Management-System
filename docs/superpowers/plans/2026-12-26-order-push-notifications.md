@@ -26,8 +26,8 @@
 
 ## Tasks
 
-- [ ] 1. `sid` in access tokens, `V7`, `PushDevices`, the two calls. Test: `DeviceIntegrationTest`
-- [ ] 2. The outbox: `PushMessages`, `OrderPushListener`, `PaymentReminderJob`. Test: `PushMessagesIntegrationTest`
-- [ ] 3. `PushDeliveryJob`: order, pause, retry, gone addresses. Tests: `PushDeliveryJobTest`, `PushMessagesIntegrationTest`
-- [ ] 4. `FcmPushSender` against a local stand-in, `LoggingPushSender`, settings. Tests: `FcmPushSenderTest`, `PushConfigTest`
-- [ ] 5. Contract, README, CHANGELOG, ADR, pitfalls; review of the whole branch
+- [x] 1. `sid` in access tokens, `V7`, `PushDevices`, the two calls. Test: `DeviceIntegrationTest`
+- [x] 2. The outbox: `PushMessages`, `OrderPushListener`, `PaymentReminderJob`. Test: `PushMessagesIntegrationTest`
+- [x] 3. `PushDeliveryJob`: order, pause, retry, gone addresses. Tests: `PushDeliveryJobTest`, `PushMessagesIntegrationTest`
+- [x] 4. `FcmPushSender` against a local stand-in, `LoggingPushSender`, settings. Tests: `FcmPushSenderTest`, `PushConfigTest`
+- [x] 5. Contract, README, CHANGELOG, ADR, pitfalls; review of the whole branch

@@ -120,6 +120,11 @@
 - The JPEG reader fills the rest of a cut-off file with gray, and extra scans in a progressive JPEG each cost time.
 - Gray pictures with transparency are drawn too bright. `ThumbnailatorPhotoProcessor` handles all of these.
 
+### 3.5d Work that joins the transaction of an order can fail the order
+- `OrderPushListener` runs before the commit. A phone that logs out at that moment would break the foreign key and undo
+  the shipping, so `PushMessages.add` locks the phones first.
+- `FOR UPDATE` on a join locks the rows of every joined table on PostgreSQL. Select the ids in a subquery instead.
+
 ### 3.6 Architecture rules affecting placement
 - Hexagonal: application handlers depend on ports (`application/ports` interfaces), never on
   infrastructure services; adapters implement ports
