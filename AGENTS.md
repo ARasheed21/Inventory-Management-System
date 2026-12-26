@@ -9,7 +9,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 
 - Spring Boot 3.5 / Java 21 modular monolith: `domain` → `application` → `infrastructure` → `web`
 - PostgreSQL (runtime, and tests on GitHub) / H2 (local tests); Flyway migrations; JWT auth; STOMP WebSocket; OpenAPI via springdoc
-- Current state: all 10 PRD gaps resolved, 328 green tests. Do not regress these.
+- Current state: all 10 PRD gaps resolved, 397 green tests. Do not regress these.
 - PRD user stories are the source of truth (`docs/prd.md`); compliance status in
   `docs/prd-compliance-gap-report.md`
 
@@ -39,6 +39,8 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 - A change to an order and its stock runs in one `RetryingTransaction`; stock moves through `OrderStock`
   and `Product` only. Publish order events with `DomainEventPublisher` inside that transaction.
 - New write flows = command + handler under `application`; new reads = query + handler.
+- Photos: `ProductImages` holds the rules, files go through the port `ProductImageFiles`. Build product responses with
+  `ProductResponses`, so that they include the photos. Lock the product, but never change it, when its photos change.
 - WebSocket pushes go through `OrderWebSocketService`: broadcast `/topic/orders/{id}`,
   private `/user/queue/orders`. Document new payload shapes in `contracts/ws/asyncapi-ws.md`.
 
@@ -65,6 +67,9 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 | Exception | Status |
 |---|---|
 | MethodArgumentNotValidException | 400 |
+| HttpMessageNotReadableException, MultipartException, MissingServletRequestPartException | 400 |
+| MaxUploadSizeExceededException | 413 |
+| HttpMediaTypeNotSupportedException | 415 |
 | IllegalArgumentException | 400 |
 | IllegalStateException | 409 |
 | ResourceNotFoundException | 404 |

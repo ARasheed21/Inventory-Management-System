@@ -47,6 +47,12 @@ All notable changes to this project will be documented in this file.
 ### Catalog
 - Product pages sort by name and then by id. Products with the same name were repeated or skipped between pages before.
 
+- Products have up to 5 photos. Every product response lists them under `images`, and `GET /images/{imageId}/{size}` serves the files without a login. Admins add, order and delete photos under `/inventory/products/{id}/images`.
+- Photos are stored in PostgreSQL in two sizes. The database is upgraded at startup (`V6`).
+
+### Errors
+- A request body that cannot be read returns 400, and an unsupported content type 415, on every endpoint. Both were 500 before.
+
 ### Cart
 - `POST /cart/checkout` orders everything in the cart and empties it, or changes nothing. Two checkouts at once, or a second one after a lost reply, make one order.
 - Orders keep the currency of their products. Every order was stored and shown in USD before, whatever its products cost.
