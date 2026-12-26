@@ -51,7 +51,7 @@ All notable changes to this project will be documented in this file.
 - Photos are stored in PostgreSQL in two sizes. The database is upgraded at startup (`V6`).
 
 ### Errors
-- A request body that cannot be read returns 400, and an unsupported content type 415, on every endpoint. Both were 500 before.
+- A request body that cannot be read returns 400, and an unsupported content type 415, on every endpoint. An unsupported method returns 405. All were 500 before.
 
 ### Cart
 - `POST /cart/checkout` orders everything in the cart and empties it, or changes nothing. Two checkouts at once, or a second one after a lost reply, make one order.

@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -74,6 +75,15 @@ public class ApiExceptionHandler {
             HttpServletRequest request) {
         return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type",
                 "This content type is not supported here", request);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleWrongMethod(HttpRequestMethodNotSupportedException ex,
+            HttpServletRequest request) {
+        ResponseEntity<Map<String, Object>> answer = build(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed",
+                "This method is not supported here", request);
+        return ResponseEntity.status(answer.getStatusCode()).headers(ex.getHeaders()).headers(answer.getHeaders())
+                .body(answer.getBody());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

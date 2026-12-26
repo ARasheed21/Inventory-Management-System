@@ -70,13 +70,17 @@ public class ProductImageController {
     @ApiResponse(responseCode = "201", description = "Photo added")
     @ApiResponse(responseCode = "400", description = "Not a JPEG or PNG, damaged, more than 25 megapixels, or no file",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "401", description = "Not signed in",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "403", description = "Only admins change photos",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "No such product",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
-    @ApiResponse(responseCode = "409", description = "The product already has 5 photos",
+    @ApiResponse(responseCode = "409", description = "The product already has 5 photos, or the server is busy with other photos",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "413", description = "The file is larger than 10 MB",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "415", description = "Not a multipart form",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<ProductImageResponse> addImage(@PathVariable String id,
             @Parameter(description = "The picture: JPEG or PNG, at most 10 MB and 25 megapixels")
@@ -91,11 +95,15 @@ public class ProductImageController {
     @ApiResponse(responseCode = "200", description = "Photos in their new order")
     @ApiResponse(responseCode = "400", description = "The list is missing or unreadable",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "401", description = "Not signed in",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "403", description = "Only admins change photos",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "No such product",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "409", description = "The list does not name each current photo once",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "415", description = "Not JSON",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<List<ProductImageResponse>> reorderImages(@PathVariable String id,
             @Valid @RequestBody ReorderProductImagesRequest request) {
@@ -108,6 +116,8 @@ public class ProductImageController {
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Delete a product photo", description = "Deletes the photo in both sizes. Phones and browsers that loaded it may keep their copy.")
     @ApiResponse(responseCode = "204", description = "Photo deleted")
+    @ApiResponse(responseCode = "401", description = "Not signed in",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "403", description = "Only admins change photos",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "404", description = "No such product, or the product has no such photo",

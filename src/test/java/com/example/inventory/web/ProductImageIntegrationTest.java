@@ -147,6 +147,14 @@ class ProductImageIntegrationTest {
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
     }
 
+    @Test
+    void aPhotoCannotBeSentToItsAddress() throws Exception {
+        mockMvc.perform(post("/api/images/a/small"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", "GET"))
+                .andExpect(jsonPath("$.status").value(405));
+    }
+
     private long countQueries(String token, int size) throws Exception {
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.setStatisticsEnabled(true);

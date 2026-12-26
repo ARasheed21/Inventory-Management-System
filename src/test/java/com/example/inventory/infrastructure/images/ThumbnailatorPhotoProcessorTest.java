@@ -2,16 +2,29 @@ package com.example.inventory.infrastructure.images;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.within;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.awt.Color;
+import java.awt.Transparency;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.ComponentColorModel;
+import java.awt.image.DataBuffer;
+import java.awt.image.WritableRaster;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.ByteArrayResource;
 
 import com.example.inventory.TestPictures;
@@ -73,6 +86,28 @@ class ThumbnailatorPhotoProcessorTest {
         }
     }
 
+    /** Java draws gray pictures with transparency too bright. */
+    @ParameterizedTest
+    @ValueSource(ints = { DataBuffer.TYPE_BYTE, DataBuffer.TYPE_USHORT })
+    void grayPicturesWithTransparencyKeepTheirBrightness(int sampleType) {
+        ComponentColorModel colors = new ComponentColorModel(ColorSpace.getInstance(ColorSpace.CS_GRAY), true, false,
+                Transparency.TRANSLUCENT, sampleType);
+        WritableRaster raster = colors.createCompatibleWritableRaster(600, 600);
+        int unit = sampleType == DataBuffer.TYPE_BYTE ? 1 : 257;
+        for (int y = 0; y < 600; y++) {
+            for (int x = 0; x < 600; x++) {
+                raster.setSample(x, y, 0, 60 * unit);
+                raster.setSample(x, y, 1, x < 300 ? 255 * unit : 0);
+            }
+        }
+        byte[] png = TestPictures.encode(new BufferedImage(colors, raster, false, null), "png");
+
+        BufferedImage large = TestPictures.decode(process(png).large());
+
+        assertColor(large, 100, 100, new Color(60, 60, 60));
+        assertColor(large, 500, 100, Color.WHITE);
+    }
+
     @Test
     void aSidewaysPictureIsTurnedUpright() {
         Photo photo = process(TestPictures.sidewaysJpeg(800, 400, "none"));
@@ -124,6 +159,55 @@ class ThumbnailatorPhotoProcessorTest {
         assertRefused(Arrays.copyOf(png, 20), "damaged");
         assertRefused(Arrays.copyOf(jpeg, 4), "damaged");
         assertRefused(Arrays.copyOf(jpeg, 200), "damaged");
+    }
+
+    @Test
+    void aHalfUploadedJpegIsRefused() {
+        byte[] jpeg = TestPictures.noisyJpeg(600, 600);
+
+        assertRefused(Arrays.copyOf(jpeg, jpeg.length / 2), "damaged");
+        // Some phones add more data after the picture
+        assertSize(process(Arrays.copyOf(jpeg, jpeg.length + 1000)).large(), 600, 600);
+    }
+
+    @Test
+    void aJpegThatKeepsTheReaderBusyIsRefused() {
+        assertSize(process(TestPictures.jpegThatRepeatsItself(10)).large(), 16, 16);
+        assertRefused(TestPictures.jpegThatRepeatsItself(60), "unusual");
+    }
+
+    @Test
+    void hugeHiddenTextIsNotUnpacked() {
+        assertSize(process(TestPictures.pngWithHugeText()).large(), 600, 600);
+    }
+
+    @Test
+    void anUploadDoesNotWaitForeverForAnotherOne() throws Exception {
+        var impatient = new ThumbnailatorPhotoProcessor(Duration.ofMillis(50));
+        var started = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        byte[] picture = TestPictures.jpeg(10, 10);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var first = executor.submit(() -> impatient.process(() -> {
+                started.countDown();
+                try {
+                    finish.await(20, TimeUnit.SECONDS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+                return new ByteArrayInputStream(picture);
+            }));
+            try {
+                assertThat(started.await(20, TimeUnit.SECONDS)).isTrue();
+                assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertThatIllegalStateException()
+                        .isThrownBy(() -> impatient.process(new ByteArrayResource(picture)))
+                        .withMessageContaining("Try again"));
+            } finally {
+                finish.countDown();
+            }
+            assertSize(first.get().large(), 10, 10);
+        }
+        assertSize(impatient.process(new ByteArrayResource(picture)).large(), 10, 10);
     }
 
     private Photo process(byte[] upload) {

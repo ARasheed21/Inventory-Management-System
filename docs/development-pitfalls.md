@@ -115,6 +115,11 @@
 - A path with `permitAll` still answers 401 to an expired token, unless the `bearerTokenResolver` in `SecurityConfig`
   ignores the token there.
 
+### 3.5c Java trusts picture files too much
+- With metadata, the PNG reader unpacks hidden texts without a limit: a small file can use up the memory.
+- The JPEG reader fills the rest of a cut-off file with gray, and extra scans in a progressive JPEG each cost time.
+- Gray pictures with transparency are drawn too bright. `ThumbnailatorPhotoProcessor` handles all of these.
+
 ### 3.6 Architecture rules affecting placement
 - Hexagonal: application handlers depend on ports (`application/ports` interfaces), never on
   infrastructure services; adapters implement ports
