@@ -59,6 +59,11 @@ All notable changes to this project will be documented in this file.
 - Changing or removing a cart item that is gone returns 404, as the contract said. It was 400 before.
 - An order cannot mix currencies (400). Its total added them up as if they were the same before.
 
+### Push messages
+- Customers get a push message when 5 minutes are left to pay, and when an order is shipped or delivered. Phones register with `PUT /devices/current` and stop with `DELETE /devices/current` or a logout.
+- Messages go through Firebase Cloud Messaging with the key in `FCM_SERVICE_ACCOUNT`, and are only logged without one.
+- Access tokens name their login in the claim `sid`. A token from before the update gets 401 on `/devices/current`; refreshing it helps. The database is upgraded at startup (`V7`).
+
 ### Orders and login
 - `GET /orders/{id}/timeline` tells the owner of an order, and admins, every status it has had and when. It does not say who made the change.
 - Orders carry a delivery address and show their items, with the product name and price of the moment they were placed.

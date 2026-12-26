@@ -12,7 +12,11 @@ spring:
       # Every test context keeps its own pool, and PostgreSQL allows 100 connections in total
       minimum-idle: 1
 
-# Tests run the job themselves; the timer would race with them
+# Tests run the jobs themselves; the timers would race with them
 inventory:
   reservation-timeout:
+    initial-delay: 86400000
+  payment-reminder:
+    initial-delay: 86400000
+  push-delivery:
     initial-delay: 86400000
