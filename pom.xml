@@ -22,6 +22,7 @@
         <maven.compiler.release>${java.version}</maven.compiler.release>
         <springdoc.version>2.8.13</springdoc.version>
         <thumbnailator.version>0.4.21</thumbnailator.version>
+        <google-auth.version>1.57.0</google-auth.version>
         <jacoco.version>0.8.12</jacoco.version>
         <formatter.version>2.24.0</formatter.version>
     </properties>
@@ -86,6 +87,12 @@
             <groupId>net.coobird</groupId>
             <artifactId>thumbnailator</artifactId>
             <version>${thumbnailator.version}</version>
+        </dependency>
+        <dependency>
+            <!-- Only signs in at Google. The Firebase admin library would bring 115 files for one HTTP call -->
+            <groupId>com.google.auth</groupId>
+            <artifactId>google-auth-library-oauth2-http</artifactId>
+            <version>${google-auth.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
