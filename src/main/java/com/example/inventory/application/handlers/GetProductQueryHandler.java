@@ -11,14 +11,16 @@ import com.example.inventory.application.ResourceNotFoundException;
 public class GetProductQueryHandler {
 
     private final ProductRepository productRepository;
+    private final ProductResponses productResponses;
 
-    public GetProductQueryHandler(ProductRepository productRepository) {
+    public GetProductQueryHandler(ProductRepository productRepository, ProductResponses productResponses) {
         this.productRepository = productRepository;
+        this.productResponses = productResponses;
     }
 
     public ProductResponse handle(GetProductQuery query) {
         return productRepository.findById(query.productId())
-                .map(ProductResponse::from)
+                .map(productResponses::of)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + query.productId()));
     }
 }

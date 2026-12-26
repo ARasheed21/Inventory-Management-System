@@ -77,7 +77,7 @@ public class SecurityConfig {
                                                 .requestMatchers("/health", "/info", "/v3/api-docs/**",
                                                                 "/v3/api-docs.yaml",
                                                                 "/swagger-ui/**", "/swagger-ui.html", "/auth/**",
-                                                                "/ws/**")
+                                                                "/ws/**", "/images/**")
                                                  .permitAll()
                                                 .requestMatchers("/admin/**")
                                                 .hasRole("ADMIN")
@@ -95,11 +95,12 @@ public class SecurityConfig {
 
         /**
          * Apps send their access token with every request. Once it expired, it must not stop them from getting a new
-         * one or logging out.
+         * one or logging out. Nor must it hide the photos, which are public.
          */
         private static BearerTokenResolver bearerTokenResolver() {
                 RequestMatcher needNoAccessToken = new OrRequestMatcher(
-                                Stream.of("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout")
+                                Stream.of("/auth/register", "/auth/login", "/auth/refresh", "/auth/logout",
+                                                "/images/**")
                                                 .<RequestMatcher>map(PathPatternRequestMatcher.withDefaults()::matcher)
                                                 .toList());
                 BearerTokenResolver header = new DefaultBearerTokenResolver();
