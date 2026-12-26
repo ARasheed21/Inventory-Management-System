@@ -20,14 +20,10 @@ public final class ProductImages {
         this.imageIds = List.copyOf(imageIds);
     }
 
-    public void requireRoom() {
+    public ProductImages add(String imageId) {
         if (imageIds.size() >= MAX_IMAGES) {
             throw new IllegalStateException("A product can have at most " + MAX_IMAGES + " photos");
         }
-    }
-
-    public ProductImages add(String imageId) {
-        requireRoom();
         List<String> more = new ArrayList<>(imageIds);
         more.add(imageId);
         return new ProductImages(productId, more);

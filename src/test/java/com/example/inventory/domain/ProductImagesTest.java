@@ -26,12 +26,9 @@ class ProductImagesTest {
 
     @Test
     void thereIsRoomForFivePhotosOnly() {
-        ProductImages four = THREE.add("d");
-        four.requireRoom();
-        ProductImages five = four.add("e");
+        ProductImages five = THREE.add("d").add("e");
 
-        assertThatIllegalStateException().isThrownBy(five::requireRoom).withMessageContaining("5 photos");
-        assertThatIllegalStateException().isThrownBy(() -> five.add("f"));
+        assertThatIllegalStateException().isThrownBy(() -> five.add("f")).withMessageContaining("5 photos");
     }
 
     @Test

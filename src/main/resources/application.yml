@@ -16,9 +16,17 @@ spring:
       hibernate:
         format_sql: true
     show-sql: true
+  servlet:
+    multipart:
+      # One product photo. The request is a little larger than the file in it
+      max-file-size: 10MB
+      max-request-size: 11MB
 
 server:
   port: 8080
+  tomcat:
+    # A refused upload is still received up to this size. Otherwise the client sees a broken connection, not the reason
+    max-swallow-size: 50MB
   servlet:
     context-path: /api
 

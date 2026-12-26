@@ -79,7 +79,8 @@ public class SecurityConfig {
                                                                 "/swagger-ui/**", "/swagger-ui.html", "/auth/**",
                                                                 "/ws/**", "/images/**")
                                                  .permitAll()
-                                                .requestMatchers("/admin/**")
+                                                // Photos also here, so that nobody else's upload is read first
+                                                .requestMatchers("/admin/**", "/inventory/products/*/images/**")
                                                 .hasRole("ADMIN")
                                                 .anyRequest()
                                                 .authenticated())
