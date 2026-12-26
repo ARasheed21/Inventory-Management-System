@@ -127,7 +127,7 @@ Frontend PRD stories: 7, 30, 31, 43, 44, 47
 - Orders carry a delivery address and their items ([OrderDetailsIntegrationTest.java](../src/test/java/com/example/inventory/web/OrderDetailsIntegrationTest.java)).
 - Order lists are paged and sorted ([OrderPagesIntegrationTest.java](../src/test/java/com/example/inventory/web/OrderPagesIntegrationTest.java)).
 - Logging out ends the login on the server ([LoginSessionIntegrationTest.java](../src/test/java/com/example/inventory/web/LoginSessionIntegrationTest.java), [ADR](adr/2026-12-25-login-sessions.md)).
-- Still open from story 31: customers cannot see a timeline of their order.
+- Customers see the timeline of their order at `GET /orders/{id}/timeline` ([OrderTimelineIntegrationTest.java](../src/test/java/com/example/inventory/web/OrderTimelineIntegrationTest.java)).
 
 ### Still missing
 

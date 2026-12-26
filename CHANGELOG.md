@@ -54,6 +54,7 @@ All notable changes to this project will be documented in this file.
 - An order cannot mix currencies (400). Its total added them up as if they were the same before.
 
 ### Orders and login
+- `GET /orders/{id}/timeline` tells the owner of an order, and admins, every status it has had and when. It does not say who made the change.
 - Orders carry a delivery address and show their items, with the product name and price of the moment they were placed.
 - `POST /auth/logout` ends a login on the server. A refresh token works once, and using an old one again ends that login. The previous token is accepted for 30 more seconds, so a lost answer does not log anyone out.
 - Order lists are filtered, sorted and paged by the database.

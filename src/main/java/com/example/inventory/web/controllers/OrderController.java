@@ -1,5 +1,6 @@
 package com.example.inventory.web.controllers;
 
+import java.util.List;
 import java.util.Map;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,16 +30,19 @@ import com.example.inventory.application.commands.ProcessPaymentCommand;
 import com.example.inventory.application.dto.OrderResponse;
 import com.example.inventory.application.queries.GetFulfillmentQueueQuery;
 import com.example.inventory.application.queries.GetOrderQuery;
+import com.example.inventory.application.queries.GetOrderTimelineQuery;
 import com.example.inventory.application.queries.ListOrdersQuery;
 import com.example.inventory.application.handlers.CancelOrderCommandHandler;
 import com.example.inventory.application.handlers.DeliverOrderCommandHandler;
 import com.example.inventory.application.handlers.GetOrderQueryHandler;
+import com.example.inventory.application.handlers.GetOrderTimelineQueryHandler;
 import com.example.inventory.application.handlers.ListOrdersQueryHandler;
 import com.example.inventory.application.handlers.PlaceOrderCommandHandler;
 import com.example.inventory.application.handlers.ProcessPaymentCommandHandler;
 import com.example.inventory.application.handlers.ShipOrderCommandHandler;
 import com.example.inventory.web.dto.CreateOrderRequest;
 import com.example.inventory.web.dto.OrderListResponse;
+import com.example.inventory.web.dto.OrderTimelineEntryResponse;
 import com.example.inventory.web.mapper.OrderMapper;
 
 @RestController
@@ -48,6 +52,7 @@ public class OrderController {
 
     private final PlaceOrderCommandHandler placeOrderCommandHandler;
     private final GetOrderQueryHandler getOrderQueryHandler;
+    private final GetOrderTimelineQueryHandler getOrderTimelineQueryHandler;
     private final ListOrdersQueryHandler listOrdersQueryHandler;
     private final ProcessPaymentCommandHandler processPaymentCommandHandler;
     private final CancelOrderCommandHandler cancelOrderCommandHandler;
@@ -59,6 +64,7 @@ public class OrderController {
 
     public OrderController(PlaceOrderCommandHandler placeOrderCommandHandler,
             GetOrderQueryHandler getOrderQueryHandler,
+            GetOrderTimelineQueryHandler getOrderTimelineQueryHandler,
             ListOrdersQueryHandler listOrdersQueryHandler,
             ProcessPaymentCommandHandler processPaymentCommandHandler,
             CancelOrderCommandHandler cancelOrderCommandHandler,
@@ -69,6 +75,7 @@ public class OrderController {
             com.example.inventory.infrastructure.websocket.OrderWebSocketService orderWebSocketService) {
         this.placeOrderCommandHandler = placeOrderCommandHandler;
         this.getOrderQueryHandler = getOrderQueryHandler;
+        this.getOrderTimelineQueryHandler = getOrderTimelineQueryHandler;
         this.listOrdersQueryHandler = listOrdersQueryHandler;
         this.processPaymentCommandHandler = processPaymentCommandHandler;
         this.cancelOrderCommandHandler = cancelOrderCommandHandler;
@@ -109,6 +116,21 @@ public class OrderController {
             Authentication authentication) {
         OrderResponse orderResponse = getOrderQueryHandler.handle(new GetOrderQuery(id, requester(authentication)));
         return ResponseEntity.ok(orderMapper.toWebResponse(orderResponse));
+    }
+
+    @GetMapping("/orders/{id}/timeline")
+    @Operation(summary = "Get the timeline of an order", description = "Every status the order has had and when it got it, oldest first. It starts with PENDING, when the order was placed.")
+    @ApiResponse(responseCode = "200", description = "Timeline returned")
+    @ApiResponse(responseCode = "404", description = "No such order for this user",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
+    public ResponseEntity<List<OrderTimelineEntryResponse>> getOrderTimeline(
+            @Parameter(description = "Unique order identifier") @PathVariable("id") String id,
+            Authentication authentication) {
+        return ResponseEntity.ok(getOrderTimelineQueryHandler
+                .handle(new GetOrderTimelineQuery(id, requester(authentication))).stream()
+                .map(orderMapper::toWebTimelineEntry)
+                .toList());
     }
 
     @GetMapping("/orders")
