@@ -26,8 +26,8 @@ staff topic. The rules for who may subscribe stay as they are.
 
 A dead connection looks like a quiet warehouse without them.
 
-- [x] Test: the server offers one every 10 seconds and asks for none
-- [x] Turn them on in the broker
+- [x] Test: the server offers them and asks for none
+- [x] Turn them on in the broker, often enough for clients that give up after twice their interval
 
 ### Task 3: The contract
 

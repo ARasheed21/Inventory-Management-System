@@ -14,8 +14,12 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-    /** The server sends one every 10 seconds, and asks for none: a phone may sleep without losing its connection. */
-    private static final long[] HEARTBEATS = {10_000, 0};
+    /**
+     * What the server offers to send and asks for, in milliseconds. It asks for none, so that a phone may sleep without
+     * losing its connection. The first is also how often the broker looks whether one is due. Clients ask for one every
+     * 5 or 10 seconds and give up after twice that, so an equal interval would come too late now and then.
+     */
+    private static final long[] HEARTBEATS = {4_000, 0};
 
     private final StompJwtChannelInterceptor stompJwtChannelInterceptor;
     private final TaskScheduler messageBrokerTaskScheduler;

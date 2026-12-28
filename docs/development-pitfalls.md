@@ -131,8 +131,8 @@
   (see `PaymentFailureNotifier` -> `WebSocketPaymentFailureNotifier`).
 - WebSocket channels: broadcast `/topic/orders/{id}` and, for staff, `/topic/orders`; per-user `/user/queue/orders`
   (username == customerId for non-admin flows).
-- The simple broker sends heartbeats only with a task scheduler (`WebSocketConfig`), and never a receipt for a SUBSCRIBE.
-  A test must wait until its subscription works (see `StaffOrdersTopicIntegrationTest`).
+- The simple broker sends heartbeats only with a task scheduler (`WebSocketConfig`), and up to one interval
+  late. It never sends a receipt for a SUBSCRIBE: a test must wait until its subscription works (see `StaffOrdersTopicIntegrationTest`).
 - Domain state machine lives in `OrderStatus.canTransitionTo`; violations throw
   IllegalStateException (mapped to 409).
 

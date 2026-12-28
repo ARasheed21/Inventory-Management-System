@@ -114,7 +114,7 @@ class StaffOrdersTopicIntegrationTest {
     @Test
     void theServerPromisesHeartbeatsAndAsksForNone() throws Exception {
         // Without them, a client cannot tell a dead connection from a quiet warehouse
-        assertArrayEquals(new long[] {10_000, 0}, connected.get(5, TimeUnit.SECONDS).getHeartbeat());
+        assertArrayEquals(new long[] {4_000, 0}, connected.get(5, TimeUnit.SECONDS).getHeartbeat());
     }
 
     private void assertReceived(String orderId, String status) throws InterruptedException {

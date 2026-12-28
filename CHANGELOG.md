@@ -75,7 +75,7 @@ All notable changes to this project will be documented in this file.
 
 ### Live updates
 - Every payment, cancellation, shipping and delivery is also sent to `/topic/orders`, for warehouse workers and admins. Nothing was sent there before.
-- The server sends a WebSocket heartbeat every 10 seconds, so clients notice a lost connection. It asks for none.
+- The server sends WebSocket heartbeats to clients that ask for them, so they notice a lost connection. It asks for none itself.
 
 ### Build and database
 - Flyway creates and upgrades the database at startup, on every profile. It takes over databases that Hibernate made and replaces the manual stock script. The `dev` profile no longer lets Hibernate change tables.
