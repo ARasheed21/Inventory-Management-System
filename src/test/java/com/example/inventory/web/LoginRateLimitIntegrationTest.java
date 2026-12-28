@@ -1,6 +1,7 @@
 package com.example.inventory.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,6 +47,8 @@ class LoginRateLimitIntegrationTest {
                 .content("""
                         {"username": "customer", "password": "customer"}
                         """))
-                .andExpect(status().isTooManyRequests());
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.timestamp").isString())
+                .andExpect(jsonPath("$.message").value("Too many failed login attempts. Try again later."));
     }
 }

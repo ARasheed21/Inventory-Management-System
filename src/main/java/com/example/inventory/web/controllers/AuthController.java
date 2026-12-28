@@ -32,6 +32,7 @@ import com.example.inventory.web.dto.AuthResponse;
 import com.example.inventory.web.dto.LoginRequest;
 import com.example.inventory.web.dto.RefreshRequest;
 import com.example.inventory.web.dto.RegisterRequest;
+import com.example.inventory.web.dto.UserProfileResponse;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.HttpStatus;
@@ -118,11 +119,8 @@ public class AuthController {
 
     private ResponseEntity<Map<String, Object>> tooManyAttempts() {
         return ResponseEntity.status(429)
-                .body(Map.of(
-                        "status", 429,
-                        "error", "Too Many Requests",
-                        "message", "Too many failed login attempts. Try again later.",
-                        "path", "/auth/login"));
+                .body(com.example.inventory.web.api.ApiErrorBody.of(429, "Too Many Requests",
+                        "Too many failed login attempts. Try again later.", "/auth/login"));
     }
 
     @PostMapping("/refresh")
@@ -162,18 +160,15 @@ public class AuthController {
             description = "Resolves the authenticated principal and returns id, username, email, and ROLE_-prefixed roles.")
     @ApiResponse(responseCode = "200", description = "Profile of the authenticated user")
     @ApiResponse(responseCode = "401", description = "No valid bearer token")
-    public ResponseEntity<Map<String, Object>> me(
+    public ResponseEntity<UserProfileResponse> me(
             @Parameter(hidden = true) Principal principal) {
         if (principal == null) {
             return ResponseEntity.status(401).build();
         }
 
         return userRegistry.findByUsername(principal.getName())
-                .map(user -> ResponseEntity.ok(Map.of(
-                        "userId", user.id(),
-                        "username", user.username(),
-                        "email", user.email(),
-                        "roles", user.roles().stream()
+                .map(user -> ResponseEntity.ok(new UserProfileResponse(user.id(), user.username(), user.email(),
+                        user.roles().stream()
                                 .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
                                 .toList())))
                 .orElseGet(() -> ResponseEntity.status(401).build());

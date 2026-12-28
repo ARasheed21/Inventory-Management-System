@@ -73,8 +73,11 @@ public class InventoryController {
     @PreAuthorize("hasAnyRole('WAREHOUSE', 'ADMIN')")
     @Operation(summary = "Reserved inventory report", description = "Returns per-product stock with quantities reserved by pending orders.")
     @ApiResponse(responseCode = "200", description = "Reserved inventory returned")
-    public ResponseEntity<List<com.example.inventory.application.dto.ReservedInventoryItem>> getReservedInventory() {
-        return ResponseEntity.ok(getReservedInventoryQueryHandler.handle());
+    public ResponseEntity<List<com.example.inventory.web.dto.ReservedInventoryItemResponse>> getReservedInventory() {
+        return ResponseEntity.ok(getReservedInventoryQueryHandler.handle().stream()
+                .map(item -> new com.example.inventory.web.dto.ReservedInventoryItemResponse(item.productId(),
+                        item.name(), item.quantityInStock(), item.quantityReserved(), item.quantityAvailable()))
+                .toList());
     }
 
     @GetMapping("/inventory")
