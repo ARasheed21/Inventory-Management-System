@@ -66,6 +66,7 @@ All notable changes to this project will be documented in this file.
 
 ### Orders and login
 - `GET /orders/{id}/timeline` tells the owner of an order, and admins, every status it has had and when. It does not say who made the change.
+- `GET /fulfillment/orders/{id}` opens one paid, shipped or delivered order of any customer, for warehouse workers and admins. Before, a worker could only find it in the list.
 - Orders carry a delivery address and show their items, with the product name and price of the moment they were placed.
 - `POST /auth/logout` ends a login on the server. A refresh token works once, and using an old one again ends that login. The previous token is accepted for 30 more seconds, so a lost answer does not log anyone out.
 - Order lists are filtered, sorted and paged by the database.
@@ -83,6 +84,7 @@ All notable changes to this project will be documented in this file.
 ### API contract
 - Every answer names its media type, JSON almost everywhere, instead of `*/*`. Generated clients read `*/*` as files.
 - Answers say which fields always have a value. A client that is generated again gets fields that can no longer be missing.
+- `POST /orders/{id}/ship` and `/deliver` name their 404 and 409 answers.
 - Every 4xx answer is described as `ApiError`, and `GET /auth/me` as `UserProfileResponse`. The data itself is unchanged, except that the 429 of the login now has the `timestamp` that every other error has.
 
 ### Breaking for clients

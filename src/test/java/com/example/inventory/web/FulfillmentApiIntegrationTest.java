@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.inventory.TestOrders;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -177,5 +179,65 @@ class FulfillmentApiIntegrationTest {
                 .header("Authorization", "Bearer " + warehouseToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DELIVERED"));
+    }
+
+    @Test
+    @Sql(scripts = "/order-controller-test-data.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    void staffOpenACustomersOrderUntilItIsDelivered() throws Exception {
+        String warehouseToken = TestAuthHelper.obtainAccessToken(mockMvc, objectMapper, "warehouse", "warehouse");
+        String adminToken = TestAuthHelper.obtainAccessToken(mockMvc, objectMapper, "admin", "admin");
+        String orderId = createAndPayOrderAsCustomer();
+
+        openOrder(orderId, warehouseToken)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(orderId))
+                .andExpect(jsonPath("$.status").value("PAID"))
+                .andExpect(jsonPath("$.shippingAddress.city").value("Cairo"))
+                .andExpect(jsonPath("$.items[0].productId").value("SKU-001"));
+        openOrder(orderId, adminToken).andExpect(status().isOk());
+
+        for (String step : new String[] { "ship", "deliver" }) {
+            mockMvc.perform(post("/api/orders/{id}/" + step, orderId)
+                    .header("Authorization", "Bearer " + warehouseToken)).andExpect(status().isOk());
+            openOrder(orderId, warehouseToken).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    @Sql(scripts = "/order-controller-test-data.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    void ordersThatWereNeverPaidAreNotFoundInFulfillment() throws Exception {
+        String warehouseToken = TestAuthHelper.obtainAccessToken(mockMvc, objectMapper, "warehouse", "warehouse");
+        String customerToken = TestAuthHelper.obtainAccessToken(mockMvc, objectMapper, "customer", "customer");
+        String orderId = objectMapper.readTree(mockMvc.perform(post("/api/orders")
+                .header("Authorization", "Bearer " + customerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"customerId\":\"ignored\",\"items\":[{\"productId\":\"SKU-001\",\"quantity\":1}],"
+                        + TestOrders.ADDRESS_JSON + "}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).get("id").asText();
+
+        openOrder(orderId, warehouseToken).andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/orders/{id}/cancel", orderId)
+                .header("Authorization", "Bearer " + customerToken)).andExpect(status().isOk());
+        openOrder(orderId, warehouseToken).andExpect(status().isNotFound());
+
+        openOrder("no-such-order", warehouseToken)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Order not found: no-such-order"));
+    }
+
+    @Test
+    @Sql(scripts = "/order-controller-test-data.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+    void customersCannotOpenOrdersThroughFulfillment() throws Exception {
+        String customerToken = TestAuthHelper.obtainAccessToken(mockMvc, objectMapper, "customer", "customer");
+        String orderId = createAndPayOrderAsCustomer();
+
+        openOrder(orderId, customerToken).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/fulfillment/orders/{id}", orderId)).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions openOrder(String orderId, String token) throws Exception {
+        return mockMvc.perform(get("/api/fulfillment/orders/{id}", orderId).header("Authorization", "Bearer " + token));
     }
 }
