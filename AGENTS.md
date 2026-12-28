@@ -9,7 +9,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 
 - Spring Boot 3.5 / Java 21 modular monolith: `domain` → `application` → `infrastructure` → `web`
 - PostgreSQL (runtime, and tests on GitHub) / H2 (local tests); Flyway migrations; JWT auth; STOMP WebSocket; OpenAPI via springdoc
-- Current state: all 10 PRD gaps resolved, 470 green tests. Do not regress these.
+- Current state: all 10 PRD gaps resolved, 477 green tests. Do not regress these.
 - PRD user stories are the source of truth (`docs/prd.md`); compliance status in
   `docs/prd-compliance-gap-report.md`
 
@@ -42,7 +42,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 - Photos: `ProductImages` holds the rules, files go through the port `ProductImageFiles`. Build product responses with
   `ProductResponses`, so that they include the photos. Lock the product, but never change it, when its photos change.
 - WebSocket pushes go through `OrderWebSocketService`: broadcast `/topic/orders/{id}`
-  and, for staff, `/topic/orders`; private `/user/queue/orders`. Document new payload shapes in `contracts/ws/asyncapi-ws.md`.
+  and, for staff, `/topic/orders` (`publishToStaff` for what only they need); private `/user/queue/orders`. Document new payload shapes in `contracts/ws/asyncapi-ws.md`.
 - Push messages on phones: write them with `PushMessages.add` in the transaction that changes the order; only
   `PushDeliveryJob` talks to Google. Describe every type in `contracts/push/notifications.md`, and never put names,
   products, prices or addresses in one.

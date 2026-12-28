@@ -70,8 +70,8 @@ class ProductStockEditIntegrationTest {
 
         mockMvc.perform(get("/api/admin/audit/products/SKU-001").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[-1:].snapshot.quantityInStock").value(20))
-                .andExpect(jsonPath("$[-1:].snapshot.quantityReserved").value(3));
+                .andExpect(jsonPath("$.content[0].snapshot.quantityInStock").value(20))
+                .andExpect(jsonPath("$.content[0].snapshot.quantityReserved").value(3));
     }
 
     private ResultActions edit(int quantityInStock, Long version) throws Exception {

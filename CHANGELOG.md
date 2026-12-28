@@ -76,6 +76,11 @@ All notable changes to this project will be documented in this file.
 ### Live updates
 - Every payment, cancellation, shipping and delivery is also sent to `/topic/orders`, for warehouse workers and admins. Nothing was sent there before.
 - The server sends WebSocket heartbeats to clients that ask for them, so they notice a lost connection. It asks for none itself.
+- New orders (`PENDING`), and orders that were not paid in time (`CANCELLED`), are also sent to `/topic/orders`, so a list of all orders stays current. Customers get the same messages as before.
+
+### Audit history
+- `GET /admin/audit/products/{id}` returns pages, newest first (see Breaking). Every sale adds entries, so the whole list kept growing.
+- Entries have `previous`, the values before the change, for products and orders. The product history also shows the description.
 
 ### Build and database
 - Flyway creates and upgrades the database at startup, on every profile. It takes over databases that Hibernate made and replaces the manual stock script. The `dev` profile no longer lets Hibernate change tables.
@@ -92,6 +97,7 @@ All notable changes to this project will be documented in this file.
 - Every 4xx answer is described as `ApiError`, and `GET /auth/me` as `UserProfileResponse`. The data itself is unchanged, except that the 429 of the login now has the `timestamp` that every other error has.
 
 ### Breaking for clients
+- `GET /admin/audit/products/{id}` returns `{content, total, page, size}` with the newest change first, 20 by default, instead of a list with the oldest first.
 - `POST /orders` needs `shippingAddress` with `street`, `city` and a two-letter `country`.
 - `GET /orders` and `GET /fulfillment/orders` return `{content, total, page, size}` instead of a list, 20 orders by default. An unknown `status` is 400.
 - `GET /fulfillment/orders` leaves out DELIVERED orders unless `status=DELIVERED` is sent.

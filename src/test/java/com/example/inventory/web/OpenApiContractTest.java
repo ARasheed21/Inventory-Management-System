@@ -99,9 +99,9 @@ class OpenApiContractTest {
             });
         }
 
-        // These are null when nothing was entered. Everything else always has a value.
-        assertEquals(new TreeSet<>(Set.of("AuditEntryResponse.author", "ProductResponse.category",
-                "ProductResponse.description", "ShippingAddress.postalCode", "ShippingAddress.state")), optional);
+        // These are null when nothing was entered, or when nothing came before. Everything else always has a value.
+        assertEquals(new TreeSet<>(Set.of("AuditEntryResponse.author", "AuditEntryResponse.previous",
+                "ProductResponse.category", "ProductResponse.description", "ShippingAddress.postalCode", "ShippingAddress.state")), optional);
     }
 
     private List<Answer> answers() {

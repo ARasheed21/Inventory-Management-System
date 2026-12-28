@@ -91,7 +91,7 @@ Resolution evidence:
 PRD stories: 20, 21
 
 Resolution evidence:
-- New admin-only endpoints `GET /api/admin/audit/products/{id}` and `GET /api/admin/audit/orders/{id}` in [AuditHistoryController.java](../src/main/java/com/example/inventory/web/AuditHistoryController.java) return Envers revision lists (`{revision, timestamp, author, revisionType, snapshot}`) resolved by external ids.
+- New admin-only endpoints `GET /api/admin/audit/products/{id}` and `GET /api/admin/audit/orders/{id}` in [AuditHistoryController.java](../src/main/java/com/example/inventory/web/AuditHistoryController.java) return Envers revisions (`{revision, timestamp, author, revisionType, snapshot, previous}`) resolved by external ids. The product history comes in pages, newest first.
 - Customers and warehouse users receive `403`; only ADMIN can read history.
 - Verified by [AuditHistoryIntegrationTest.java](../src/test/java/com/example/inventory/web/AuditHistoryIntegrationTest.java): product history shows ADD then MOD after an update; order history tracks PENDING -> PAID -> SHIPPED snapshots.
 

@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.example.inventory.domain.events.OrderCancelledEvent;
+import com.example.inventory.domain.events.OrderCreatedEvent;
 import com.example.inventory.domain.events.OrderDeliveredEvent;
 import com.example.inventory.domain.events.OrderPaidEvent;
 import com.example.inventory.domain.events.OrderShippedEvent;
@@ -19,6 +20,12 @@ public class OrderEventWebSocketListener {
 
     public OrderEventWebSocketListener(OrderWebSocketService orderWebSocketService) {
         this.orderWebSocketService = orderWebSocketService;
+    }
+
+    /** Only for the staff: whoever placed it knows, and nobody can follow an order before it exists. */
+    @TransactionalEventListener
+    public void on(OrderCreatedEvent event) {
+        orderWebSocketService.publishToStaff(status(event.orderId(), "PENDING"));
     }
 
     @TransactionalEventListener
@@ -44,10 +51,15 @@ public class OrderEventWebSocketListener {
     @TransactionalEventListener
     public void on(ReservationExpiredEvent event) {
         orderWebSocketService.publishToUser(event.customerId(),
-                Map.of("orderId", event.orderId(), "status", "RESERVATION_EXPIRED"));
+                status(event.orderId(), "RESERVATION_EXPIRED"));
+        orderWebSocketService.publishToStaff(status(event.orderId(), "CANCELLED"));
     }
 
     private void publishStatus(String orderId, String status) {
-        orderWebSocketService.publishOrderUpdate(orderId, Map.of("orderId", orderId, "status", status));
+        orderWebSocketService.publishOrderUpdate(orderId, status(orderId, status));
+    }
+
+    private static Map<String, String> status(String orderId, String status) {
+        return Map.of("orderId", orderId, "status", status);
     }
 }
