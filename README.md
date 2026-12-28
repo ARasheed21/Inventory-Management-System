@@ -12,7 +12,7 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 - **Orders** — place orders with a delivery address, pay, cancel, query status/history. Placing reserves the units, paying takes them out of stock, and cancelling or timing out gives them back. Ordering more than is available returns `409`, and concurrent orders cannot oversell. Customers can only see and act on their own orders; server derives ownership from the JWT. Responses show the address and the items as they were when the order was placed. `GET /api/orders` returns pages (`page`, `size`), newest first. `GET /api/orders/{id}/timeline` lists every status an order has had and when, for its owner and admins.
 - **Warehouse fulfillment** — `POST /api/orders/{id}/ship` and `POST /api/orders/{id}/deliver` (WAREHOUSE/ADMIN only) drive orders through PAID → SHIPPED → DELIVERED; invalid transitions return `409`. `GET /api/fulfillment/orders` returns pages of the PAID and SHIPPED orders, oldest first; DELIVERED orders need `status=DELIVERED`. `GET /api/fulfillment/orders/{id}` opens one of them; orders that were never paid return `404`.
 - **Reservation UX** — every order response carries a server-computed `reservationSecondsRemaining`; expired reservations cancel automatically and push `RESERVATION_EXPIRED` to the owner's WebSocket queue. Paying past the reservation window fails with `409` and pushes `PAYMENT_FAILED`.
-- **Audit history** — admin-only revision history for products and orders via `GET /api/admin/audit/products/{id}` and `GET /api/admin/audit/orders/{id}`.
+- **Audit history** — admin-only change history with who, when, and the values before and after: `GET /api/admin/audit/products/{id}` (in pages, newest first) and `GET /api/admin/audit/orders/{id}` (oldest first).
 - **Reserved inventory report** — `GET /api/inventory/reserved` (WAREHOUSE/ADMIN) shows per-product stock, reserved-by-pending-orders, and available quantities.
 - **Real-time updates** — STOMP over WebSocket at `/api/ws` with JWT authentication at CONNECT; user queue `/user/queue/orders`, per-order topics limited to the owner and staff, and one topic with every order for staff.
 - **Push messages** — reach the customer while the app is closed: a reminder when 5 minutes are left to pay, and a message when the order is shipped or delivered. A phone registers with `PUT /api/devices/current` and gets messages until that login ends or it sends `DELETE /api/devices/current`. Messages are saved together with the order and sent by a job through Firebase Cloud Messaging, again and again while Google is unreachable. Without a key they are only logged.
@@ -236,7 +236,7 @@ Invoke-RestMethod "http://localhost:8081/api/inventory/reserved" -Headers @{Auth
 | Scenario | Use |
 |---|---|
 | Customer's order page should flip to PAID/CANCELLED/SHIPPED/DELIVERED instantly, without refresh or polling | WebSocket (`/topic/orders/{orderId}`) |
-| Warehouse queue should show new paid orders without refresh | WebSocket (`/topic/orders`) |
+| Staff should see new, paid and cancelled orders without refresh | WebSocket (`/topic/orders`) |
 | Tell the customer that a reservation expired or a payment failed | WebSocket (`/user/queue/orders`) |
 | One-off lookups ("what is this order's status?"), product browsing, checkout submit | REST — simpler, use `GET /api/orders/status/{orderId}` |
 
@@ -367,7 +367,7 @@ Notes:
 
 ## Run the tests
 
-Full suite (470 tests, uses H2 automatically):
+Full suite (477 tests, uses H2 automatically):
 
 ```bash
 mvn test

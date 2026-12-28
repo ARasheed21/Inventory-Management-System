@@ -5,15 +5,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.hibernate.envers.AuditReader;
 import org.hibernate.envers.AuditReaderFactory;
 import org.hibernate.envers.RevisionType;
 import org.hibernate.envers.query.AuditEntity;
+import org.hibernate.envers.query.AuditQuery;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.inventory.application.ResourceNotFoundException;
@@ -22,8 +23,11 @@ import com.example.inventory.infrastructure.persistence.jpa.OrderJpaEntity;
 import com.example.inventory.infrastructure.persistence.jpa.OrderJpaEntityRepository;
 import com.example.inventory.infrastructure.persistence.jpa.ProductJpaEntity;
 import com.example.inventory.infrastructure.persistence.jpa.ProductJpaEntityRepository;
+import com.example.inventory.web.dto.ApiError;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -52,56 +56,91 @@ public class AuditHistoryController {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "When it changed, in milliseconds since 1970") long timestamp,
             @Schema(description = "Username of whoever changed it, or system") String author,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Kind of change: ADD, MOD or DEL", example = "MOD") String revisionType,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The fields as they were after the change") Map<String, Object> snapshot) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The fields as they were after the change") Map<String, Object> snapshot,
+            @Schema(description = "The fields as they were before the change. Null for the first entry") Map<String, Object> previous) {
+    }
+
+    @Schema(description = "One page of the changes of a product")
+    public record AuditHistoryPage(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Changes on this page, newest first") List<AuditEntryResponse> content,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Total number of changes", example = "42") long total,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Current page number (0-based)", example = "0") int page,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Page size", example = "20") int size) {
+    }
+
+    /** One change, as Envers tells it. */
+    private record Revision(Object entity, AuditRevisionEntity info, RevisionType type) {
     }
 
     @GetMapping("/products/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Product change history", description = "Returns the Envers revision history for a product.")
+    @Operation(summary = "Product change history", description = "One page of the changes of a product, newest first. Every order that reserves, buys or releases units adds one.")
     @ApiResponse(responseCode = "200", description = "Audit history returned")
-    public ResponseEntity<List<AuditEntryResponse>> productHistory(@PathVariable String id) {
+    @ApiResponse(responseCode = "404", description = "No such product",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
+    public ResponseEntity<AuditHistoryPage> productHistory(@PathVariable String id,
+            @Parameter(description = "Page number (0-based)") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Page size (1-100)") @RequestParam(defaultValue = "20") int size) {
         ProductJpaEntity product = productJpaEntityRepository.findByExternalId(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
-        return ResponseEntity.ok(readHistory(ProductJpaEntity.class, product.getId()));
+        int safeSize = Math.clamp(size, 1, 100);
+        // The database counts the rows to skip in an int
+        int safePage = Math.clamp(page, 0, Integer.MAX_VALUE / safeSize);
+
+        // One more than the page has, because it holds the values before the last change of the page
+        List<Revision> newestFirst = revisions(revisionsOf(ProductJpaEntity.class, product.getId())
+                .addOrder(AuditEntity.revisionNumber().desc())
+                .setFirstResult(safePage * safeSize)
+                .setMaxResults(safeSize + 1));
+        List<AuditEntryResponse> content = new ArrayList<>();
+        for (int i = 0; i < Math.min(safeSize, newestFirst.size()); i++) {
+            content.add(entry(newestFirst.get(i), i + 1 < newestFirst.size() ? newestFirst.get(i + 1) : null));
+        }
+        long total = (Long) revisionsOf(ProductJpaEntity.class, product.getId())
+                .addProjection(AuditEntity.revisionNumber().count())
+                .getSingleResult();
+        return ResponseEntity.ok(new AuditHistoryPage(content, total, safePage, safeSize));
     }
 
     @GetMapping("/orders/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Order change history", description = "Returns the Envers revision history for an order.")
+    @Operation(summary = "Order change history", description = "Every change of an order, oldest first.")
     @ApiResponse(responseCode = "200", description = "Audit history returned")
+    @ApiResponse(responseCode = "404", description = "No such order",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<List<AuditEntryResponse>> orderHistory(@PathVariable String id) {
         OrderJpaEntity order = orderJpaEntityRepository.findByExternalId(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
-        return ResponseEntity.ok(readHistory(OrderJpaEntity.class, order.getId()));
+        List<Revision> oldestFirst = revisions(revisionsOf(OrderJpaEntity.class, order.getId())
+                .addOrder(AuditEntity.revisionNumber().asc()));
+        List<AuditEntryResponse> history = new ArrayList<>();
+        for (int i = 0; i < oldestFirst.size(); i++) {
+            history.add(entry(oldestFirst.get(i), i > 0 ? oldestFirst.get(i - 1) : null));
+        }
+        return ResponseEntity.ok(history);
+    }
+
+    private AuditQuery revisionsOf(Class<?> entityType, Long internalId) {
+        return AuditReaderFactory.get(entityManager).createQuery()
+                .forRevisionsOfEntity(entityType, false, true)
+                .add(AuditEntity.id().eq(internalId));
     }
 
     @SuppressWarnings("unchecked")
-    private List<AuditEntryResponse> readHistory(Class<?> entityType, Long internalId) {
-        AuditReader auditReader = AuditReaderFactory.get(entityManager);
-        List<Map<String, Object>> rows = new ArrayList<>();
-        List<Number> revisions = (List<Number>) (List<?>) auditReader.createQuery()
-                .forRevisionsOfEntity(entityType, false, true)
-                .add(AuditEntity.id().eq(internalId))
-                .getResultList();
-        for (Object row : revisions) {
-            Object[] tuple = (Object[]) row;
-            Object entity = tuple[0];
-            AuditRevisionEntity revision = (AuditRevisionEntity) tuple[1];
-            RevisionType type = (RevisionType) tuple[2];
-            rows.add(Map.of(
-                    "entity", entity,
-                    "revision", revision,
-                    "type", type));
-        }
-        return rows.stream().map(row -> {
-            AuditRevisionEntity revision = (AuditRevisionEntity) row.get("revision");
-            return new AuditEntryResponse(
-                    revision.getId(),
-                    revision.getTimestamp(),
-                    revision.getUserName(),
-                    ((RevisionType) row.get("type")).name(),
-                    snapshot((Object) row.get("entity")));
-        }).toList();
+    private static List<Revision> revisions(AuditQuery query) {
+        return ((List<Object[]>) query.getResultList()).stream()
+                .map(row -> new Revision(row[0], (AuditRevisionEntity) row[1], (RevisionType) row[2]))
+                .toList();
+    }
+
+    private AuditEntryResponse entry(Revision revision, Revision before) {
+        return new AuditEntryResponse(
+                revision.info().getId(),
+                revision.info().getTimestamp(),
+                revision.info().getUserName(),
+                revision.type().name(),
+                snapshot(revision.entity()),
+                before == null ? null : snapshot(before.entity()));
     }
 
     private Map<String, Object> snapshot(Object entity) {
@@ -109,6 +148,7 @@ public class AuditHistoryController {
         if (entity instanceof ProductJpaEntity product) {
             snapshot.put("id", product.getExternalId());
             snapshot.put("name", product.getName());
+            snapshot.put("description", product.getDescription());
             snapshot.put("price", product.getPrice());
             snapshot.put("currency", product.getCurrency());
             snapshot.put("quantityInStock", product.getQuantityInStock());

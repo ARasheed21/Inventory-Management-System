@@ -34,6 +34,8 @@ import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
+import com.example.inventory.infrastructure.jobs.ReservationTimeoutJob;
+
 /** A warehouse worker listens the way the staff dashboard does: over a plain WebSocket, from its address. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -47,6 +49,9 @@ class StaffOrdersTopicIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private ReservationTimeoutJob reservationTimeoutJob;
 
     @LocalServerPort
     private int port;
@@ -93,6 +98,7 @@ class StaffOrdersTopicIntegrationTest {
     @Test
     void everyStepOfAnyOrderArrives() throws Exception {
         String orderId = placeOrder();
+        assertReceived(orderId, "PENDING");
 
         change(orderId, "payment", "customer");
         assertReceived(orderId, "PAID");
@@ -105,10 +111,19 @@ class StaffOrdersTopicIntegrationTest {
     @Test
     void aCancellationArrives() throws Exception {
         String orderId = placeOrder();
+        assertReceived(orderId, "PENDING");
 
         change(orderId, "cancel", "customer");
 
         assertReceived(orderId, "CANCELLED");
+    }
+
+    @Test
+    @Sql(scripts = "/expired-reservation-test-data.sql")
+    void anOrderThatWasNotPaidInTimeArrivesAsCancelled() throws Exception {
+        reservationTimeoutJob.processExpiredReservations();
+
+        assertReceived("ord-expired-1", "CANCELLED");
     }
 
     @Test

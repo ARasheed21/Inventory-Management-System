@@ -59,7 +59,7 @@ class OrderEventPushIntegrationTest {
     @Sql(scripts = "/order-controller-test-data.sql")
     void eachStepOfAnOrderIsPushedOnceToItsTopic() throws Exception {
         String orderId = placeOrder();
-        verifyNoInteractions(webSocket);
+        verify(webSocket).publishToStaff(Map.of("orderId", orderId, "status", "PENDING"));
 
         change(orderId, "payment", "customer").andExpect(status().isOk());
         change(orderId, "ship", "warehouse").andExpect(status().isOk());
@@ -76,6 +76,7 @@ class OrderEventPushIntegrationTest {
     @Sql(scripts = "/order-controller-test-data.sql")
     void aCancellationIsPushedToTheOrderTopic() throws Exception {
         String orderId = placeOrder();
+        verify(webSocket).publishToStaff(Map.of("orderId", orderId, "status", "PENDING"));
 
         change(orderId, "cancel", "customer").andExpect(status().isOk());
 
@@ -85,11 +86,12 @@ class OrderEventPushIntegrationTest {
 
     @Test
     @Sql(scripts = "/expired-reservation-test-data.sql")
-    void anExpiredReservationIsPushedToItsOwnerOnly() {
+    void anExpiredReservationIsPushedToItsOwnerAndTheStaff() {
         reservationTimeoutJob.processExpiredReservations();
 
         verify(webSocket).publishToUser("customer",
                 Map.of("orderId", "ord-expired-1", "status", "RESERVATION_EXPIRED"));
+        verify(webSocket).publishToStaff(Map.of("orderId", "ord-expired-1", "status", "CANCELLED"));
         verifyNoMoreInteractions(webSocket);
     }
 
