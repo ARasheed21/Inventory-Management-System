@@ -73,6 +73,7 @@ Resolution evidence:
 - `POST /api/orders/{id}/ship` and `POST /api/orders/{id}/deliver` are now exposed in [OrderController.java](../src/main/java/com/example/inventory/web/controllers/OrderController.java), wired to the existing [ShipOrderCommandHandler](../src/main/java/com/example/inventory/application/handlers/ShipOrderCommandHandler.java) and [DeliverOrderCommandHandler](../src/main/java/com/example/inventory/application/handlers/DeliverOrderCommandHandler.java).
 - Both endpoints require WAREHOUSE or ADMIN roles (`@PreAuthorize`); customers receive `403`, anonymous callers `401`.
 - Invalid lifecycle transitions return `409 Conflict`; unknown order ids return `404`.
+- `GET /api/fulfillment/orders/{id}` lets staff open one paid, shipped or delivered order of any customer. Orders that were never paid return `404`, like unknown ones.
 - Each transition publishes an order update over WebSocket so connected frontends observe SHIPPED/DELIVERED in real time.
 - All behaviors verified by [FulfillmentApiIntegrationTest.java](../src/test/java/com/example/inventory/web/FulfillmentApiIntegrationTest.java) (ship->deliver lifecycle, role enforcement, invalid transitions, unknown order).
 

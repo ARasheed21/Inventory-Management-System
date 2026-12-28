@@ -14,7 +14,7 @@ import com.example.inventory.domain.valueobjects.OrderStatus;
 public class GetFulfillmentQueueQueryHandler {
 
     private static final Set<OrderStatus> OPEN_WORK = Set.of(OrderStatus.PAID, OrderStatus.SHIPPED);
-    private static final Set<OrderStatus> VISIBLE = Set.of(OrderStatus.PAID, OrderStatus.SHIPPED,
+    static final Set<OrderStatus> VISIBLE = Set.of(OrderStatus.PAID, OrderStatus.SHIPPED,
             OrderStatus.DELIVERED);
 
     private final OrderRepository orderRepository;

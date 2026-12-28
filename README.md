@@ -10,7 +10,7 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 - **Product photos** — up to 5 per product, in display order; the first one is the cover. Every product response lists them under `images` with a small (480 px) and a large (1,200 px) address. Admins add (`POST /api/inventory/products/{id}/images`, form field `file`, JPEG or PNG up to 10 MB and 25 megapixels), order (`PUT .../images/order`) and delete them (`DELETE .../images/{imageId}`), for example in Swagger UI. The files (`GET /api/images/{imageId}/{size}`) need no login and can be cached for a year. Uploads are turned upright and lose hidden data such as the place. The server works on one picture at a time and needs up to 400 MB of memory for the largest ones, so give Java at least 768 MB (`-Xmx768m`).
 - **Shopping cart** — CRUD under `/api/cart`, scoped to the authenticated customer. `POST /api/cart/checkout` orders the whole cart and empties it in one step, or changes nothing. Sending it again after a lost reply cannot order twice.
 - **Orders** — place orders with a delivery address, pay, cancel, query status/history. Placing reserves the units, paying takes them out of stock, and cancelling or timing out gives them back. Ordering more than is available returns `409`, and concurrent orders cannot oversell. Customers can only see and act on their own orders; server derives ownership from the JWT. Responses show the address and the items as they were when the order was placed. `GET /api/orders` returns pages (`page`, `size`), newest first. `GET /api/orders/{id}/timeline` lists every status an order has had and when, for its owner and admins.
-- **Warehouse fulfillment** — `POST /api/orders/{id}/ship` and `POST /api/orders/{id}/deliver` (WAREHOUSE/ADMIN only) drive orders through PAID → SHIPPED → DELIVERED; invalid transitions return `409`. `GET /api/fulfillment/orders` returns pages of the PAID and SHIPPED orders, oldest first; DELIVERED orders need `status=DELIVERED`.
+- **Warehouse fulfillment** — `POST /api/orders/{id}/ship` and `POST /api/orders/{id}/deliver` (WAREHOUSE/ADMIN only) drive orders through PAID → SHIPPED → DELIVERED; invalid transitions return `409`. `GET /api/fulfillment/orders` returns pages of the PAID and SHIPPED orders, oldest first; DELIVERED orders need `status=DELIVERED`. `GET /api/fulfillment/orders/{id}` opens one of them; orders that were never paid return `404`.
 - **Reservation UX** — every order response carries a server-computed `reservationSecondsRemaining`; expired reservations cancel automatically and push `RESERVATION_EXPIRED` to the owner's WebSocket queue. Paying past the reservation window fails with `409` and pushes `PAYMENT_FAILED`.
 - **Audit history** — admin-only revision history for products and orders via `GET /api/admin/audit/products/{id}` and `GET /api/admin/audit/orders/{id}`.
 - **Reserved inventory report** — `GET /api/inventory/reserved` (WAREHOUSE/ADMIN) shows per-product stock, reserved-by-pending-orders, and available quantities.
@@ -205,6 +205,9 @@ After payment, warehouse staff move the order through the fulfillment pipeline:
 $wh = (Invoke-RestMethod -Method Post -Uri http://localhost:8081/api/auth/login `
   -ContentType "application/json" -Body '{"username":"warehouse","password":"warehouse"}').accessToken
 
+Invoke-RestMethod "http://localhost:8081/api/fulfillment/orders/$($order.id)" `
+  -Headers @{Authorization="Bearer $wh"}     # -> what to pack and where it goes (404 if never paid)
+
 Invoke-RestMethod -Method Post -Uri "http://localhost:8081/api/orders/$($order.id)/ship" `
   -Headers @{Authorization="Bearer $wh"}     # -> status SHIPPED (409 if not PAID)
 
@@ -363,7 +366,7 @@ Notes:
 
 ## Run the tests
 
-Full suite (464 tests, uses H2 automatically):
+Full suite (467 tests, uses H2 automatically):
 
 ```bash
 mvn test
@@ -405,7 +408,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, push messages, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (464 tests)
+- `src/test/java` — unit and integration tests (467 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `push/notifications.md` (push messages on phones), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)

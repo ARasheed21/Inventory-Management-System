@@ -28,12 +28,14 @@ import com.example.inventory.application.commands.CancelOrderCommand;
 import com.example.inventory.application.commands.PlaceOrderCommand;
 import com.example.inventory.application.commands.ProcessPaymentCommand;
 import com.example.inventory.application.dto.OrderResponse;
+import com.example.inventory.application.queries.GetFulfillmentOrderQuery;
 import com.example.inventory.application.queries.GetFulfillmentQueueQuery;
 import com.example.inventory.application.queries.GetOrderQuery;
 import com.example.inventory.application.queries.GetOrderTimelineQuery;
 import com.example.inventory.application.queries.ListOrdersQuery;
 import com.example.inventory.application.handlers.CancelOrderCommandHandler;
 import com.example.inventory.application.handlers.DeliverOrderCommandHandler;
+import com.example.inventory.application.handlers.GetFulfillmentOrderQueryHandler;
 import com.example.inventory.application.handlers.GetOrderQueryHandler;
 import com.example.inventory.application.handlers.GetOrderTimelineQueryHandler;
 import com.example.inventory.application.handlers.ListOrdersQueryHandler;
@@ -59,6 +61,7 @@ public class OrderController {
     private final ShipOrderCommandHandler shipOrderCommandHandler;
     private final DeliverOrderCommandHandler deliverOrderCommandHandler;
     private final com.example.inventory.application.handlers.GetFulfillmentQueueQueryHandler fulfillmentQueueQueryHandler;
+    private final GetFulfillmentOrderQueryHandler fulfillmentOrderQueryHandler;
     private final OrderMapper orderMapper;
     private final com.example.inventory.infrastructure.websocket.OrderWebSocketService orderWebSocketService;
 
@@ -71,6 +74,7 @@ public class OrderController {
             ShipOrderCommandHandler shipOrderCommandHandler,
             DeliverOrderCommandHandler deliverOrderCommandHandler,
             com.example.inventory.application.handlers.GetFulfillmentQueueQueryHandler fulfillmentQueueQueryHandler,
+            GetFulfillmentOrderQueryHandler fulfillmentOrderQueryHandler,
             OrderMapper orderMapper,
             com.example.inventory.infrastructure.websocket.OrderWebSocketService orderWebSocketService) {
         this.placeOrderCommandHandler = placeOrderCommandHandler;
@@ -82,6 +86,7 @@ public class OrderController {
         this.shipOrderCommandHandler = shipOrderCommandHandler;
         this.deliverOrderCommandHandler = deliverOrderCommandHandler;
         this.fulfillmentQueueQueryHandler = fulfillmentQueueQueryHandler;
+        this.fulfillmentOrderQueryHandler = fulfillmentOrderQueryHandler;
         this.orderMapper = orderMapper;
         this.orderWebSocketService = orderWebSocketService;
     }
@@ -223,6 +228,12 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('WAREHOUSE', 'ADMIN')")
     @Operation(summary = "Ship a paid order", description = "Transitions a paid order to the shipped state.")
     @ApiResponse(responseCode = "200", description = "Order shipped")
+    @ApiResponse(responseCode = "404", description = "No such order",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "The order is not paid, or it was shipped already",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     public ResponseEntity<com.example.inventory.web.dto.OrderResponse> shipOrder(
             @Parameter(description = "Unique order identifier") @PathVariable("id") String id) {
         OrderResponse orderResponse = shipOrderCommandHandler.handle(
@@ -234,6 +245,12 @@ public class OrderController {
     @PreAuthorize("hasAnyRole('WAREHOUSE', 'ADMIN')")
     @Operation(summary = "Deliver a shipped order", description = "Transitions a shipped order to the delivered state.")
     @ApiResponse(responseCode = "200", description = "Order delivered")
+    @ApiResponse(responseCode = "404", description = "No such order",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "The order is not shipped, or it was delivered already",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     public ResponseEntity<com.example.inventory.web.dto.OrderResponse> deliverOrder(
             @Parameter(description = "Unique order identifier") @PathVariable("id") String id) {
         OrderResponse orderResponse = deliverOrderCommandHandler.handle(
@@ -254,6 +271,19 @@ public class OrderController {
             @Parameter(description = "Page size (1-100)") @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(orderMapper.toWebPage(fulfillmentQueueQueryHandler
                 .handle(new GetFulfillmentQueueQuery(status, page, size))));
+    }
+
+    @GetMapping("/fulfillment/orders/{id}")
+    @PreAuthorize("hasAnyRole('WAREHOUSE', 'ADMIN')")
+    @Operation(summary = "Get one order to fulfill", description = "Any customer's order that is PAID, SHIPPED or DELIVERED.")
+    @ApiResponse(responseCode = "200", description = "Order found")
+    @ApiResponse(responseCode = "404", description = "No such order, or it was never paid",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
+    public ResponseEntity<com.example.inventory.web.dto.OrderResponse> fulfillmentOrder(
+            @Parameter(description = "Unique order identifier") @PathVariable("id") String id) {
+        return ResponseEntity.ok(orderMapper.toWebResponse(
+                fulfillmentOrderQueryHandler.handle(new GetFulfillmentOrderQuery(id))));
     }
 
     private boolean isAdmin(Authentication authentication) {
