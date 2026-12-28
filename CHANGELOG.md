@@ -80,6 +80,11 @@ All notable changes to this project will be documented in this file.
 - The API contract lists every route once, relative to the server address `http://localhost:8080/api`.
 - Removed the unused `Customer`, `CustomerJpaEntity`, `OrderAggregate` and `OrderDomainService`. An existing empty `customers` table is left alone.
 
+### API contract
+- Every answer names its media type, JSON almost everywhere, instead of `*/*`. Generated clients read `*/*` as files.
+- Answers say which fields always have a value. A client that is generated again gets fields that can no longer be missing.
+- Every 4xx answer is described as `ApiError`, and `GET /auth/me` as `UserProfileResponse`. The data itself is unchanged, except that the 429 of the login now has the `timestamp` that every other error has.
+
 ### Breaking for clients
 - `POST /orders` needs `shippingAddress` with `street`, `city` and a two-letter `country`.
 - `GET /orders` and `GET /fulfillment/orders` return `{content, total, page, size}` instead of a list, 20 orders by default. An unknown `status` is 400.

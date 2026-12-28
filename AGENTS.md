@@ -9,7 +9,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 
 - Spring Boot 3.5 / Java 21 modular monolith: `domain` → `application` → `infrastructure` → `web`
 - PostgreSQL (runtime, and tests on GitHub) / H2 (local tests); Flyway migrations; JWT auth; STOMP WebSocket; OpenAPI via springdoc
-- Current state: all 10 PRD gaps resolved, 459 green tests. Do not regress these.
+- Current state: all 10 PRD gaps resolved, 464 green tests. Do not regress these.
 - PRD user stories are the source of truth (`docs/prd.md`); compliance status in
   `docs/prd-compliance-gap-report.md`
 
@@ -59,6 +59,8 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
   PR to the shared repo); they are generated or owned by the backend.
 - Annotate every controller with `@Tag`/`@Operation`/`@ApiResponse` and every DTO field with
   `@Schema` (including validation constraints). Undocumented endpoints are a defect.
+- Response fields that are never null get `requiredMode = REQUIRED`. Clients are generated from this, so
+  `OpenApiContractTest` lists the few that can be null. 4xx answers are described as `ApiError` automatically.
 - Frontends are driven by the contract, not by reading code. Breaking contract changes must be
   flagged in the changelog.
 - Error responses always use the standard body (`ApiError` schema): timestamp/status/error/

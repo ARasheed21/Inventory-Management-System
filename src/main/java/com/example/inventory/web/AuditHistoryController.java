@@ -24,6 +24,7 @@ import com.example.inventory.infrastructure.persistence.jpa.ProductJpaEntity;
 import com.example.inventory.infrastructure.persistence.jpa.ProductJpaEntityRepository;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.persistence.EntityManager;
@@ -47,11 +48,11 @@ public class AuditHistoryController {
     }
 
     public record AuditEntryResponse(
-            long revision,
-            long timestamp,
-            String author,
-            String revisionType,
-            Map<String, Object> snapshot) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Number of the change, higher is later") long revision,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "When it changed, in milliseconds since 1970") long timestamp,
+            @Schema(description = "Username of whoever changed it, or system") String author,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Kind of change: ADD, MOD or DEL", example = "MOD") String revisionType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The fields as they were after the change") Map<String, Object> snapshot) {
     }
 
     @GetMapping("/products/{id}")
