@@ -14,7 +14,7 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 - **Reservation UX** — every order response carries a server-computed `reservationSecondsRemaining`; expired reservations cancel automatically and push `RESERVATION_EXPIRED` to the owner's WebSocket queue. Paying past the reservation window fails with `409` and pushes `PAYMENT_FAILED`.
 - **Audit history** — admin-only revision history for products and orders via `GET /api/admin/audit/products/{id}` and `GET /api/admin/audit/orders/{id}`.
 - **Reserved inventory report** — `GET /api/inventory/reserved` (WAREHOUSE/ADMIN) shows per-product stock, reserved-by-pending-orders, and available quantities.
-- **Real-time updates** — STOMP over WebSocket at `/api/ws` with JWT authentication at CONNECT; user queue `/user/queue/orders`, and per-order topics limited to the owner and staff.
+- **Real-time updates** — STOMP over WebSocket at `/api/ws` with JWT authentication at CONNECT; user queue `/user/queue/orders`, per-order topics limited to the owner and staff, and one topic with every order for staff.
 - **Push messages** — reach the customer while the app is closed: a reminder when 5 minutes are left to pay, and a message when the order is shipped or delivered. A phone registers with `PUT /api/devices/current` and gets messages until that login ends or it sends `DELETE /api/devices/current`. Messages are saved together with the order and sent by a job through Firebase Cloud Messaging, again and again while Google is unreachable. Without a key they are only logged.
 - **Consistent error format** — every error (including security 401/403) returns `{timestamp, status, error, message, path}`.
 - **OpenAPI/Swagger** — interactive docs generated from controller annotations.
@@ -236,13 +236,14 @@ Invoke-RestMethod "http://localhost:8081/api/inventory/reserved" -Headers @{Auth
 | Scenario | Use |
 |---|---|
 | Customer's order page should flip to PAID/CANCELLED/SHIPPED/DELIVERED instantly, without refresh or polling | WebSocket (`/topic/orders/{orderId}`) |
+| Warehouse queue should show new paid orders without refresh | WebSocket (`/topic/orders`) |
 | Tell the customer that a reservation expired or a payment failed | WebSocket (`/user/queue/orders`) |
 | One-off lookups ("what is this order's status?"), product browsing, checkout submit | REST — simpler, use `GET /api/orders/status/{orderId}` |
 
 Rule of thumb: REST for request/response, WebSocket when the *server* needs to push something the client didn't ask for at that moment.
 
-**Message format:** JSON `{ "orderId": "...", "status": "..." }` — payment, cancellation, shipping and delivery go to the order's topic; reservation expiry (`RESERVATION_EXPIRED`) and payment failure (`PAYMENT_FAILED` with a `reason` field) go to the owner's queue. Messages are sent after the change is saved.
-**Destinations:** `/user/queue/orders` (private, per user), `/topic/orders/{orderId}` (the order's owner and staff), `/topic/orders` (staff only). Wildcards and client `SEND` frames are refused.
+**Message format:** JSON `{ "orderId": "...", "status": "..." }` — payment, cancellation, shipping and delivery go to the order's topic and to the staff topic; reservation expiry (`RESERVATION_EXPIRED`) and payment failure (`PAYMENT_FAILED` with a `reason` field) go to the owner's queue. Messages are sent after the change is saved.
+**Destinations:** `/user/queue/orders` (private, per user), `/topic/orders/{orderId}` (the order's owner and staff), `/topic/orders` (every order, staff only). Wildcards and client `SEND` frames are refused.
 **Auth:** the STOMP `CONNECT` frame must carry `Authorization: Bearer <accessToken>`. Connections without a valid access token are closed.
 
 #### Testing it manually (Node.js, single window)
@@ -366,7 +367,7 @@ Notes:
 
 ## Run the tests
 
-Full suite (467 tests, uses H2 automatically):
+Full suite (470 tests, uses H2 automatically):
 
 ```bash
 mvn test
@@ -408,7 +409,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, push messages, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (467 tests)
+- `src/test/java` — unit and integration tests (470 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `push/notifications.md` (push messages on phones), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)

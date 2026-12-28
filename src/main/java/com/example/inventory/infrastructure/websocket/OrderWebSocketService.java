@@ -12,9 +12,9 @@ public class OrderWebSocketService {
         this.messagingTemplate = messagingTemplate;
     }
 
+    /** Tells whoever follows this order, and the staff, who follow all of them on one topic. */
     public void publishOrderUpdate(String orderId, Object payload) {
-        // Broadcast to topic; frontends can subscribe to /topic/orders or filter by
-        // orderId
+        messagingTemplate.convertAndSend("/topic/orders", payload);
         messagingTemplate.convertAndSend("/topic/orders/" + orderId, payload);
     }
 

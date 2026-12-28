@@ -73,6 +73,10 @@ All notable changes to this project will be documented in this file.
 - An error while refreshing that has nothing to do with the token returns 500 instead of 401.
 - Register, login, refresh and logout ignore the `Authorization` header, so an expired access token no longer blocks them.
 
+### Live updates
+- Every payment, cancellation, shipping and delivery is also sent to `/topic/orders`, for warehouse workers and admins. Nothing was sent there before.
+- The server sends a WebSocket heartbeat every 10 seconds, so clients notice a lost connection. It asks for none.
+
 ### Build and database
 - Flyway creates and upgrades the database at startup, on every profile. It takes over databases that Hibernate made and replaces the manual stock script. The `dev` profile no longer lets Hibernate change tables.
 - GitHub Actions runs all tests on PostgreSQL 16 for every push and pull request, and fails when the committed API contract is out of date.
