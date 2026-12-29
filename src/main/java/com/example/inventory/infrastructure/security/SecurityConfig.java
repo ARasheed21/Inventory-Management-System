@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -79,6 +80,9 @@ public class SecurityConfig {
                                                                 "/swagger-ui/**", "/swagger-ui.html", "/auth/**",
                                                                 "/ws/**", "/images/**")
                                                  .permitAll()
+                                                // Signed by Paymob, which PaymentController checks
+                                                .requestMatchers(HttpMethod.POST, "/payments/paymob/callback")
+                                                .permitAll()
                                                 // Photos also here, so that nobody else's upload is read first
                                                 .requestMatchers("/admin/**", "/inventory/products/*/images/**")
                                                 .hasRole("ADMIN")

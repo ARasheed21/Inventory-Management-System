@@ -9,7 +9,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 
 - Spring Boot 3.5 / Java 21 modular monolith: `domain` → `application` → `infrastructure` → `web`
 - PostgreSQL (runtime, and tests on GitHub) / H2 (local tests); Flyway migrations; JWT auth; STOMP WebSocket; OpenAPI via springdoc
-- Current state: all 10 PRD gaps resolved, 477 green tests. Do not regress these.
+- Current state: all 10 PRD gaps resolved, 589 green tests. Do not regress these.
 - PRD user stories are the source of truth (`docs/prd.md`); compliance status in
   `docs/prd-compliance-gap-report.md`
 
@@ -43,6 +43,9 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
   `ProductResponses`, so that they include the photos. Lock the product, but never change it, when its photos change.
 - WebSocket pushes go through `OrderWebSocketService`: broadcast `/topic/orders/{id}`
   and, for staff, `/topic/orders` (`publishToStaff` for what only they need); private `/user/queue/orders`. Document new payload shapes in `contracts/ws/asyncapi-ws.md`.
+- Real money: only `ConfirmPaymentCommandHandler` may make an order paid, with news that comes from the payment service
+  itself (a signed callback, or an answer to our own question). Talk to it only through the port `PaymentGateway`, and
+  never inside a transaction. Match on its own order id: our reference in a callback is not signed.
 - Push messages on phones: write them with `PushMessages.add` in the transaction that changes the order; only
   `PushDeliveryJob` talks to Google. Describe every type in `contracts/push/notifications.md`, and never put names,
   products, prices or addresses in one.
@@ -81,6 +84,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 | ResourceNotFoundException | 404 |
 | AccessDeniedException | 403 |
 | AuthenticationException | 401 |
+| PaymentUnavailableException | 503 |
 
 - Gotcha: the blanket `Exception` handler swallows Spring Security exceptions unless dedicated
   handlers exist. New security mechanisms require rechecking this mapping.
@@ -97,6 +101,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 - New WebSocket destinations must be allowed in `StompJwtChannelInterceptor`; the default is refusal.
 - Password policy and login rate limiting exist — do not weaken them; extend them for new
   credential surfaces. Tokens are issued through `LoginSessions` only.
+- Never log keys, client secrets or messages of the payment service. Simulated payments exist only in `DevelopmentProfiles`.
 - Never allow the default `jwt.secret` or demo accounts outside `DevelopmentProfiles`; `JwtSecretGuard`
   fails startup by design.
 

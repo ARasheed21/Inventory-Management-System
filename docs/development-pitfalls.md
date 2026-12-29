@@ -103,11 +103,13 @@
 - Read, decide and save inside one `RetryingTransaction.execute`. Setting `@Version` fields by hand on a
   loaded entity does nothing; repositories compare versions in `save`.
 
-### 3.5a A request keeps its database connection from the first query on
-- Open-in-view is on, and Spring lets the session hold its connection until the response is done. Slow work after a
-  query, such as processing a picture, therefore takes a connection away from everyone else.
-- **Rule**: do slow work before the first query of a request
-  (`anUploadHoldsNoDatabaseConnectionWhileItsPictureIsProcessed` checks it for uploads).
+### 3.5a Transactions end in the repositories and handlers
+- Open-in-view is off since payments. With it, a request kept its database connection from the first query on, also
+  while it waited for Paymob, and a second read of the same order returned the old copy.
+- **Rule**: call other services and process pictures outside of transactions
+  (`noDatabaseConnectionIsHeldWhilePaymobAnswers`, `anUploadHoldsNoDatabaseConnectionWhileItsPictureIsProcessed`), and
+  read the order again afterwards.
+- Envers needs an open transaction. Without one, the audit endpoints answer 409.
 
 ### 3.5b Refused uploads need a real connection to test
 - MockMvc skips the size limit. A real Tomcat hangs up when it refuses an upload larger than `max-swallow-size`, and the
@@ -124,6 +126,11 @@
 - `OrderPushListener` runs before the commit. A phone that logs out at that moment would break the foreign key and undo
   the shipping, so `PushMessages.add` locks the phones first.
 - `FOR UPDATE` on a join locks the rows of every joined table on PostgreSQL. Select the ids in a subquery instead.
+
+### 3.5e Payments keep orders from being deleted
+- `payments` refers to `orders` without a cascade, because records of money must stay. A test that starts payments
+  must delete them afterwards, or the fixtures of other tests fail on `DELETE FROM orders`.
+- Paymob reports refunds and cancellations as successful transactions too. `PaymobTransactions` leaves them out.
 
 ### 3.6 Architecture rules affecting placement
 - Hexagonal: application handlers depend on ports (`application/ports` interfaces), never on

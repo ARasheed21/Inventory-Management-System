@@ -24,6 +24,7 @@ import com.example.inventory.domain.valueobjects.Money;
 import com.example.inventory.domain.valueobjects.OrderItem;
 import com.example.inventory.domain.valueobjects.OrderStatus;
 import com.example.inventory.domain.valueobjects.SKU;
+import com.example.inventory.infrastructure.payments.SimulatedPaymentGateway;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -69,7 +70,7 @@ class OrderApplicationHandlersTest {
         PlaceOrderCommandHandler placeHandler = new PlaceOrderCommandHandler(orderRepository, productRepository, transaction, eventPublisher);
         ProcessPaymentCommandHandler paymentHandler = new ProcessPaymentCommandHandler(orderRepository,
                 productRepository, transaction, eventPublisher, (orderId, customerId, reason) -> {
-                });
+                }, new SimulatedPaymentGateway());
 
         OrderResponse created = placeHandler.handle(new PlaceOrderCommand(
                 new CreateOrderRequest("c-1", List.of(new CreateOrderItemRequest("product-1", 1)), TestOrders.ADDRESS)));
@@ -133,7 +134,8 @@ class OrderApplicationHandlersTest {
         InMemoryProductRepository productRepository = new InMemoryProductRepository();
         List<String> notified = new ArrayList<>();
         ProcessPaymentCommandHandler handler = new ProcessPaymentCommandHandler(orderRepository,
-                productRepository, transaction, eventPublisher, (orderId, customerId, reason) -> notified.add(customerId));
+                productRepository, transaction, eventPublisher, (orderId, customerId, reason) -> notified.add(customerId),
+                new SimulatedPaymentGateway());
 
         assertThrows(ResourceNotFoundException.class, () -> handler.handle(
                 new ProcessPaymentCommand("order-expired", new Requester("stranger", false))));

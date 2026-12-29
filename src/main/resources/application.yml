@@ -10,6 +10,8 @@ spring:
     baseline-on-migrate: true
     baseline-version: 1
   jpa:
+    # Otherwise a request keeps its database connection while it waits for someone else, and reads old data afterwards
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:
@@ -20,7 +22,7 @@ spring:
     scheduling:
       pool:
         # One for each job, so that a slow push service does not delay the release of reservations
-        size: 3
+        size: 4
   servlet:
     multipart:
       # One product photo. The request is a little larger than the file in it
@@ -64,6 +66,19 @@ jwt:
   secret: ${JWT_SECRET:change-me-please}
   access-token-expiration-seconds: 900
   refresh-token-expiration-seconds: 604800
+
+payments:
+  paymob:
+    # All of these, or none on a development machine. Test and live differ only in the keys and the ids
+    base-url: ${PAYMOB_BASE_URL:https://accept.paymob.com}
+    secret-key: ${PAYMOB_SECRET_KEY:}
+    public-key: ${PAYMOB_PUBLIC_KEY:}
+    api-key: ${PAYMOB_API_KEY:}
+    hmac-secret: ${PAYMOB_HMAC_SECRET:}
+    card-integration-id: ${PAYMOB_CARD_INTEGRATION_ID:}
+    wallet-integration-id: ${PAYMOB_WALLET_INTEGRATION_ID:}
+    # Where Paymob reports payments: https://<this server>/api/payments/paymob/callback
+    callback-url: ${PAYMOB_CALLBACK_URL:}
 
 push:
   fcm:
