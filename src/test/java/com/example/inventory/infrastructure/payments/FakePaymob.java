@@ -35,6 +35,12 @@ public class FakePaymob {
     public int lookupStatus;
     public String lookupAnswer;
     public int loginStatus;
+    public int refundStatus;
+    /** Null: Paymob makes the refund and says so. */
+    public String refundAnswer;
+    /** Whether Paymob shows the money as refunded. A successful refund sets it. */
+    public boolean refunded;
+    public int transactionStatus;
     /** Runs while Paymob is working on a new payment. */
     public Runnable whileStarting;
     public String lastOrderId;
@@ -65,6 +71,18 @@ public class FakePaymob {
             receive(exchange);
             answer(exchange, lookupStatus, lookupAnswer);
         });
+        server.createContext("/api/acceptance/transactions/", exchange -> {
+            receive(exchange);
+            String path = exchange.getRequestURI().getPath();
+            answer(exchange, transactionStatus, "{\"id\":%s,\"amount_cents\":2000,\"is_refunded\":%s}"
+                    .formatted(path.substring(path.lastIndexOf('/') + 1), refunded));
+        });
+        server.createContext("/api/acceptance/void_refund/refund", exchange -> {
+            receive(exchange);
+            refunded = refunded || refundAnswer == null;
+            answer(exchange, refundStatus, refundAnswer != null ? refundAnswer
+                    : "{\"id\":%d,\"success\":true,\"pending\":false}".formatted(newId()));
+        });
         reset();
         server.start();
     }
@@ -76,6 +94,10 @@ public class FakePaymob {
         lookupStatus = 404;
         lookupAnswer = "{}";
         loginStatus = 201;
+        refundStatus = 201;
+        refundAnswer = null;
+        refunded = false;
+        transactionStatus = 200;
         whileStarting = () -> {
         };
     }
@@ -114,7 +136,7 @@ public class FakePaymob {
 
     private synchronized void receive(HttpExchange exchange) throws IOException {
         requests.add(new Request(exchange.getRequestURI().getPath(),
-                exchange.getRequestHeaders().getFirst("Authorization"), JSON.readTree(exchange.getRequestBody())));
+                exchange.getRequestHeaders().getFirst("Authorization"), JSON.readTree(exchange.getRequestBody().readAllBytes())));
     }
 
     private static void answer(HttpExchange exchange, int status, String answer) throws IOException {

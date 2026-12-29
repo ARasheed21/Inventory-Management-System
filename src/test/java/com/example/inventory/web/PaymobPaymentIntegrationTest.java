@@ -33,6 +33,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.example.inventory.infrastructure.jobs.PaymentCheckJob;
+import com.example.inventory.infrastructure.jobs.RefundJob;
 import com.example.inventory.infrastructure.jobs.ReservationTimeoutJob;
 import com.example.inventory.infrastructure.payments.FakePaymob;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -67,6 +68,9 @@ class PaymobPaymentIntegrationTest {
 
     @Autowired
     private ReservationTimeoutJob timeoutJob;
+
+    @Autowired
+    private RefundJob refundJob;
 
     private String customer;
 
@@ -161,7 +165,9 @@ class PaymobPaymentIntegrationTest {
     void anOrderThatPaymobCannotTakeIsRefusedWithTheReason() throws Exception {
         startPayment(placeOrder("IMPORT", PERSON)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("EGP")));
-        startPayment(placeOrder("LAMP", "")).andExpect(status().isConflict())
+        String old = placeOrder();
+        jdbc.update("UPDATE orders SET shipping_phone = NULL WHERE external_id = ?", old);
+        startPayment(old).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("phone")));
     }
 
@@ -484,6 +490,206 @@ class PaymobPaymentIntegrationTest {
         assertThat(count("payments WHERE next_check_at > CURRENT_TIMESTAMP")).isEqualTo(1);
     }
 
+    // Refunds
+
+    @Test
+    void moneyForACancelledOrderIsRefundedOnce() throws Exception {
+        String transaction = latePayment();
+
+        refundJob.refundWhatPaidForNothing();
+        assertThat(refundStatusOf(transaction)).isEqualTo("REQUESTED");
+        makeRefundsDue();
+        refundJob.refundWhatPaidForNothing();
+        makeRefundsDue();
+        refundJob.refundWhatPaidForNothing();
+
+        assertThat(refundStatusOf(transaction)).isEqualTo("REFUNDED");
+        assertThat(refunds()).isEqualTo(1);
+        JsonNode sent = PAYMOB.requests.stream().filter(this::isRefund).findFirst().orElseThrow().body();
+        assertThat(sent.get("transaction_id").asText()).isEqualTo(transaction);
+        assertThat(sent.get("amount_cents").asLong()).isEqualTo(2000);
+    }
+
+    @Test
+    void ofTwoPaymentsOnlyTheSecondIsRefunded() throws Exception {
+        String order = placeOrder();
+        ObjectNode first = payment(order);
+        ObjectNode second = payment(order);
+        callback(first).andExpect(status().isOk());
+        callback(second).andExpect(status().isOk());
+
+        refundJob.refundWhatPaidForNothing();
+        makeRefundsDue();
+        refundJob.refundWhatPaidForNothing();
+
+        assertThat(refundStatusOf(first.get("id").asText())).isEqualTo("NONE");
+        assertThat(refundStatusOf(second.get("id").asText())).isEqualTo("REFUNDED");
+        assertThat(refunds()).isEqualTo(1);
+        assertThat(statusOf(order)).isEqualTo("PAID");
+    }
+
+    /** What was really charged goes back, not what the order costs. */
+    @Test
+    void aWrongAmountIsRefundedAsItArrived() throws Exception {
+        callback(payment(placeOrder()).put("amount_cents", 150)).andExpect(status().isOk());
+
+        refundJob.refundWhatPaidForNothing();
+
+        assertThat(PAYMOB.requests.stream().filter(this::isRefund).findFirst().orElseThrow().body()
+                .get("amount_cents").asLong()).isEqualTo(150);
+    }
+
+    @Test
+    void whenTheRefundIsUncertainItIsNeverRequestedAgain() throws Exception {
+        String transaction = latePayment();
+        PAYMOB.refundStatus = 504;
+        PAYMOB.refundAnswer = "";
+
+        for (int i = 0; i < 50; i++) {
+            refundJob.refundWhatPaidForNothing();
+            makeRefundsDue();
+        }
+        assertThat(refunds()).isEqualTo(1);
+        assertThat(refundStatusOf(transaction)).isEqualTo("STUCK");
+
+        PAYMOB.refunded = true; // by hand, in the dashboard
+        refundJob.refundWhatPaidForNothing();
+        assertThat(refundStatusOf(transaction)).isEqualTo("REFUNDED");
+        assertThat(refunds()).isEqualTo(1);
+    }
+
+    /** For example because the account at Paymob holds too little money today. */
+    @Test
+    void aRefusedRefundIsRequestedAgainLater() throws Exception {
+        String transaction = latePayment();
+        PAYMOB.refundStatus = 400;
+        PAYMOB.refundAnswer = "{}";
+        refundJob.refundWhatPaidForNothing();
+        assertThat(refundStatusOf(transaction)).isEqualTo("DUE");
+        refundJob.refundWhatPaidForNothing();
+        assertThat(refunds()).isEqualTo(1); // not before a minute has passed
+
+        PAYMOB.refundStatus = 201;
+        PAYMOB.refundAnswer = null;
+        makeRefundsDue();
+        refundJob.refundWhatPaidForNothing();
+        makeRefundsDue();
+        refundJob.refundWhatPaidForNothing();
+
+        assertThat(refundStatusOf(transaction)).isEqualTo("REFUNDED");
+        assertThat(refunds()).isEqualTo(2);
+    }
+
+    @Test
+    void moneyThatWasRefundedByHandIsNotRefundedAgain() throws Exception {
+        String transaction = latePayment();
+        PAYMOB.refunded = true;
+
+        refundJob.refundWhatPaidForNothing();
+
+        assertThat(refundStatusOf(transaction)).isEqualTo("REFUNDED");
+        assertThat(refunds()).isZero();
+    }
+
+    @Test
+    void whilePaymobDoesNotAnswerNothingIsRefunded() throws Exception {
+        String transaction = latePayment();
+        PAYMOB.transactionStatus = 500;
+
+        refundJob.refundWhatPaidForNothing();
+
+        assertThat(refundStatusOf(transaction)).isEqualTo("DUE");
+        assertThat(refunds()).isZero();
+        assertThat(count("payment_transactions WHERE next_refund_check_at > CURRENT_TIMESTAMP")).isEqualTo(1);
+    }
+
+    /** As after a change from test keys to live ones. Nobody would ever hear of it if it were only tried again. */
+    @Test
+    void aTransactionThatPaymobDoesNotKnowIsNotRefundedAndGetsStuck() throws Exception {
+        String transaction = latePayment();
+        PAYMOB.transactionStatus = 404;
+
+        for (int i = 0; i < 50; i++) {
+            refundJob.refundWhatPaidForNothing();
+            makeRefundsDue();
+        }
+
+        assertThat(refundStatusOf(transaction)).isEqualTo("STUCK");
+        assertThat(refunds()).isZero();
+    }
+
+    /** As with two servers, or a job that overlaps with itself. */
+    @Test
+    void manyJobsAtOnceRefundOnce() throws Exception {
+        String transaction = latePayment();
+        Callable<Void> job = () -> {
+            refundJob.refundWhatPaidForNothing();
+            return null;
+        };
+
+        try (ExecutorService jobs = Executors.newFixedThreadPool(4)) {
+            for (var result : jobs.invokeAll(List.of(job, job, job, job))) {
+                result.get();
+            }
+        }
+
+        assertThat(refunds()).isEqualTo(1);
+        assertThat(refundStatusOf(transaction)).isIn("REQUESTED", "REFUNDED");
+    }
+
+    @Test
+    void aRepeatedMessageDoesNotStartTheRefundAgain() throws Exception {
+        String order = placeOrder();
+        ObjectNode transaction = payment(order);
+        cancel(order);
+        callback(transaction).andExpect(status().isOk());
+        refundJob.refundWhatPaidForNothing();
+        makeRefundsDue();
+        refundJob.refundWhatPaidForNothing();
+
+        callback(transaction).andExpect(status().isOk());
+        refundJob.refundWhatPaidForNothing();
+
+        assertThat(refundStatusOf(transaction.get("id").asText())).isEqualTo("REFUNDED");
+        assertThat(refunds()).isEqualTo(1);
+    }
+
+    // What admins see
+
+    @Test
+    void anAdminSeesThePaymentsAndRefundsOfAnOrder() throws Exception {
+        String order = placeOrder();
+        payment(order);
+        ObjectNode declined = payment(order).put("success", false);
+        ObjectNode accepted = FakePaymob.transaction(PAYMOB.lastOrderId, 2000);
+        cancel(order);
+        callback(declined).andExpect(status().isOk());
+        callback(accepted).andExpect(status().isOk());
+
+        payments(order, "admin").andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].status").value("STARTED"))
+                .andExpect(jsonPath("$[0].transactions").isEmpty())
+                .andExpect(jsonPath("$[1].status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$[1].amount").value(20.0))
+                .andExpect(jsonPath("$[1].currency").value("EGP"))
+                .andExpect(jsonPath("$[1].transactions[0].id").value(declined.get("id").asText()))
+                .andExpect(jsonPath("$[1].transactions[0].succeeded").value(false))
+                .andExpect(jsonPath("$[1].transactions[0].refundStatus").value("NONE"))
+                .andExpect(jsonPath("$[1].transactions[1].succeeded").value(true))
+                .andExpect(jsonPath("$[1].transactions[1].refundStatus").value("DUE"));
+    }
+
+    @Test
+    void onlyAdminsSeePayments() throws Exception {
+        String order = placeOrder();
+
+        payments(order, "customer").andExpect(status().isForbidden());
+        payments(order, "warehouse").andExpect(status().isForbidden());
+        payments("missing", "admin").andExpect(status().isNotFound());
+        payments(order, "admin").andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+    }
+
     // The last minutes
 
     @Test
@@ -573,6 +779,38 @@ class PaymobPaymentIntegrationTest {
 
     private void makeChecksDue() {
         jdbc.update("UPDATE payments SET next_check_at = CURRENT_TIMESTAMP - INTERVAL '1' MINUTE");
+    }
+
+    /** Pays for a cancelled order, and returns the id of the transaction. */
+    private String latePayment() throws Exception {
+        String order = placeOrder();
+        ObjectNode transaction = payment(order);
+        cancel(order);
+        callback(transaction).andExpect(status().isOk());
+        return transaction.get("id").asText();
+    }
+
+    private void makeRefundsDue() {
+        jdbc.update("UPDATE payment_transactions SET next_refund_check_at = CURRENT_TIMESTAMP - INTERVAL '1' MINUTE"
+                + " WHERE next_refund_check_at IS NOT NULL");
+    }
+
+    private String refundStatusOf(String transaction) {
+        return jdbc.queryForObject("SELECT refund_status FROM payment_transactions WHERE id = ?", String.class,
+                transaction);
+    }
+
+    private long refunds() {
+        return PAYMOB.requests.stream().filter(this::isRefund).count();
+    }
+
+    private boolean isRefund(FakePaymob.Request request) {
+        return request.path().endsWith("void_refund/refund");
+    }
+
+    private ResultActions payments(String order, String user) throws Exception {
+        return mockMvc.perform(get("/api/admin/orders/" + order + "/payments").header("Authorization",
+                "Bearer " + TestAuthHelper.obtainAccessToken(mockMvc, objectMapper, user, user)));
     }
 
     private long lookups() {

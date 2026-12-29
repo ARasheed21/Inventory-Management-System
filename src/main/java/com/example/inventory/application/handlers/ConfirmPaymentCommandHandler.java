@@ -46,7 +46,7 @@ public class ConfirmPaymentCommandHandler {
         GatewayTransaction news = command.transaction();
         Optional<PaymentTransaction> recorded = transaction.execute(() -> confirm(news));
         recorded.filter(result -> result.refundStatus() == RefundStatus.DUE)
-                .ifPresent(result -> log.error("Transaction {} of payment {} paid for nothing and must be refunded",
+                .ifPresent(result -> log.warn("Transaction {} of payment {} paid for nothing and will be refunded",
                         result.id(), result.paymentId()));
     }
 
@@ -56,15 +56,15 @@ public class ConfirmPaymentCommandHandler {
         if (payment == null || isKnown(news)) {
             return Optional.empty();
         }
-        RefundStatus refund = RefundStatus.NONE;
+        boolean paidForNothing = false;
         if (news.succeeded()) {
             payment.succeed();
             paymentRepository.save(payment);
             boolean asAgreed = news.offeredMethod() && news.amount().equals(payment.getAmount());
-            refund = asAgreed && payOrder(payment.getOrderId()) ? RefundStatus.NONE : RefundStatus.DUE;
+            paidForNothing = !asAgreed || !payOrder(payment.getOrderId());
         }
-        PaymentTransaction result = new PaymentTransaction(news.id(), payment.getId(), news.succeeded(),
-                news.amount(), refund, Instant.now());
+        PaymentTransaction result = PaymentTransaction.record(news.id(), payment.getId(), news.succeeded(),
+                news.amount(), paidForNothing, Instant.now());
         paymentRepository.saveTransaction(result);
         return Optional.of(result);
     }

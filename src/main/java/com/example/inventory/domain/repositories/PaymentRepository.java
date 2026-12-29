@@ -28,4 +28,16 @@ public interface PaymentRepository {
     void saveTransaction(PaymentTransaction transaction);
 
     Optional<PaymentTransaction> findTransaction(String id);
+
+    /** Locks the transaction with the gateway until our own transaction ends. */
+    Optional<PaymentTransaction> findTransactionForUpdate(String id);
+
+    /** Transactions whose refund has a next step due, the longest waiting first. */
+    List<String> findTransactionIdsToRefund(Instant now, int limit);
+
+    /** Every time that a customer started to pay for the order, the oldest first. */
+    List<Payment> findByOrderId(String orderId);
+
+    /** What happened in these payments, the oldest first. */
+    List<PaymentTransaction> findTransactionsOfOrder(String orderId);
 }

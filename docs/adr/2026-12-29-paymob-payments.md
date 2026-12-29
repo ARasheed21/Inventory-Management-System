@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Design: https://claude.ai/artifact/66UTBE8TzBFoNKtpxRr6MB
+Accepted. Refunds are described in [the ADR about refunds](2026-12-29-automatic-refunds.md). Design: https://claude.ai/artifact/66UTBE8TzBFoNKtpxRr6MB
 
 ## Context
 
@@ -26,14 +26,13 @@ no longer reserved.
   connection for the whole request.
 - **The module lives in this application**, because paying changes the order and its stock in one transaction.
 - **Simulated payments exist only in the development profiles.** Elsewhere the application does not start without keys.
-- **`recipientName` and `phone` are optional in the address** until the customer app sends them. Paymob needs both, so a
-  payment without them is refused.
+- **`recipientName` and `phone` are required for new orders**, because Paymob needs both. Older orders have none, so a
+  payment for them is refused.
 
 Paymob's plugin for AI tools also connects its live account server, which can move money. It was left out.
 
 ## Consequences
 
-- Until refunds are automatic, someone must refund `DUE` transactions in Paymob's dashboard. No live keys before that.
 - Paymob does not document how it signs an empty field, so `PaymobCallbacks` accepts the three likely ways.
 - Paymob's lookup returns only the latest transaction of a payment, and its answer when nobody paid yet is not
   documented; 404 is taken as "not paid". Both must be checked with test keys.

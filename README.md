@@ -10,7 +10,7 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 - **Product photos** — up to 5 per product, in display order; the first one is the cover. Every product response lists them under `images` with a small (480 px) and a large (1,200 px) address. Admins add (`POST /api/inventory/products/{id}/images`, form field `file`, JPEG or PNG up to 10 MB and 25 megapixels), order (`PUT .../images/order`) and delete them (`DELETE .../images/{imageId}`), for example in Swagger UI. The files (`GET /api/images/{imageId}/{size}`) need no login and can be cached for a year. Uploads are turned upright and lose hidden data such as the place. The server works on one picture at a time and needs up to 400 MB of memory for the largest ones, so give Java at least 768 MB (`-Xmx768m`).
 - **Shopping cart** — CRUD under `/api/cart`, scoped to the authenticated customer. `POST /api/cart/checkout` orders the whole cart and empties it in one step, or changes nothing. Sending it again after a lost reply cannot order twice.
 - **Orders** — place orders with a delivery address, pay, cancel, query status/history. Placing reserves the units, paying takes them out of stock, and cancelling or timing out gives them back. Ordering more than is available returns `409`, and concurrent orders cannot oversell. Customers can only see and act on their own orders; server derives ownership from the JWT. Responses show the address and the items as they were when the order was placed. `GET /api/orders` returns pages (`page`, `size`), newest first. `GET /api/orders/{id}/timeline` lists every status an order has had and when, for its owner and admins.
-- **Payments** — `POST /api/orders/{id}/payment-session` starts a payment at [Paymob](https://paymob.com) (cards and mobile wallets, EGP) and returns the keys that open its checkout in the app. The order becomes PAID only when Paymob confirms it: with a signed message to `POST /api/payments/paymob/callback`, or, if that never arrives, when a job asks Paymob. Before a customer can start another payment for the same order, the server asks Paymob about the earlier ones, so that nobody pays twice. Forged, repeated, late or wrong-amount messages cannot make an order paid. While a payment is in progress, the units stay reserved for up to 3 more minutes. Without keys, development machines simulate payments. **Refunds are not automatic yet**: money that arrives too late or twice is saved with `refund_status = 'DUE'` and logged as an error.
+- **Payments** — `POST /api/orders/{id}/payment-session` starts a payment at [Paymob](https://paymob.com) (cards and mobile wallets, EGP) and returns the keys that open its checkout in the app. The order becomes PAID only when Paymob confirms it: with a signed message to `POST /api/payments/paymob/callback`, or, if that never arrives, when a job asks Paymob. Before a customer can start another payment for the same order, the server asks Paymob about the earlier ones, so that nobody pays twice. Forged, repeated, late or wrong-amount messages cannot make an order paid. While a payment is in progress, the units stay reserved for up to 3 more minutes. Without keys, development machines simulate payments. Money that arrives too late, twice or in the wrong amount is **refunded automatically**: a job requests the refund once, then asks Paymob until it is confirmed. A refund that does not work for a day is logged as an error, for an admin to make in Paymob's dashboard. Admins see the payments and refunds of an order with `GET /api/admin/orders/{id}/payments`.
 - **Warehouse fulfillment** — `POST /api/orders/{id}/ship` and `POST /api/orders/{id}/deliver` (WAREHOUSE/ADMIN only) drive orders through PAID → SHIPPED → DELIVERED; invalid transitions return `409`. `GET /api/fulfillment/orders` returns pages of the PAID and SHIPPED orders, oldest first; DELIVERED orders need `status=DELIVERED`. `GET /api/fulfillment/orders/{id}` opens one of them; orders that were never paid return `404`.
 - **Reservation UX** — every order response carries a server-computed `reservationSecondsRemaining`; expired reservations cancel automatically and push `RESERVATION_EXPIRED` to the owner's WebSocket queue. Paying past the reservation window fails with `409` and pushes `PAYMENT_FAILED`.
 - **Audit history** — admin-only change history with who, when, and the values before and after: `GET /api/admin/audit/products/{id}` (in pages, newest first) and `GET /api/admin/audit/orders/{id}` (oldest first).
@@ -170,7 +170,7 @@ Invoke-RestMethod -Method Delete -Uri "http://localhost:8081/api/cart/$($item.id
 # Order everything in the cart -> 201 with the order, and an empty cart. 409 when the cart is empty
 Invoke-RestMethod -Method Post -Uri http://localhost:8081/api/cart/checkout `
   -Headers @{Authorization="Bearer $token"} -ContentType "application/json" `
-  -Body '{"shippingAddress":{"street":"Tahrir Street 1","city":"Cairo","country":"EG"}}'
+  -Body '{"shippingAddress":{"street":"Tahrir Street 1","city":"Cairo","country":"EG","recipientName":"Mona Ali","phone":"+201001234567"}}'
 ```
 
 ### 4. Order lifecycle (as customer)
@@ -181,7 +181,7 @@ The server overrides `customerId` with the authenticated username — customers 
 $order = Invoke-RestMethod -Method Post -Uri http://localhost:8081/api/orders `
   -Headers @{Authorization="Bearer $token"} -ContentType "application/json" -Body (@"
 {"customerId":"customer","items":[{"productId":"$productId","quantity":5}],
- "shippingAddress":{"street":"Tahrir Street 1","city":"Cairo","country":"EG"}}
+ "shippingAddress":{"street":"Tahrir Street 1","city":"Cairo","country":"EG","recipientName":"Mona Ali","phone":"+201001234567"}}
 "@)
 
 Invoke-RestMethod "http://localhost:8081/api/orders/status/$($order.id)" -Headers @{Authorization="Bearer $token"}
@@ -198,7 +198,7 @@ Invoke-RestMethod "http://localhost:8081/api/orders/$($order.id)" -Headers @{Aut
 Admins may pass any `customerId` to `GET /api/orders` and use the notify endpoints:
 `POST /api/orders/{id}/notify-user/{username}` (ADMIN-only) pushes a message to that user's `/user/queue/orders` STOMP queue.
 
-`POST /orders/{id}/payment` works only while payments are simulated. With keys for Paymob it returns `409`, and the app pays through `payment-session` instead. That needs prices in `EGP`, and `recipientName` and `phone` in the `shippingAddress`.
+`POST /orders/{id}/payment` works only while payments are simulated. With keys for Paymob it returns `409`, and the app pays through `payment-session` instead. That needs prices in `EGP`.
 
 ### 5. Warehouse fulfillment (as warehouse or admin)
 
@@ -301,7 +301,7 @@ async function main() {
   const admin = (await post("/api/auth/login", { username: "admin", password: "admin" })).accessToken;
   const prods = await (await fetch(`${BASE}/api/products`, { headers: { Authorization: `Bearer ${customer.accessToken}` } })).json();
   if (!prods.content.length) { console.error("No products in DB - create one via Swagger first"); process.exit(1); }
-  const order = await post("/api/orders", { customerId: "x", items: [{ productId: prods.content[0].id, quantity: 1 }], shippingAddress: { street: "Tahrir Street 1", city: "Cairo", country: "EG" } }, customer.accessToken);
+  const order = await post("/api/orders", { customerId: "x", items: [{ productId: prods.content[0].id, quantity: 1 }], shippingAddress: { street: "Tahrir Street 1", city: "Cairo", country: "EG", recipientName: "Mona Ali", phone: "+201001234567" } }, customer.accessToken);
   console.log("order created:", order.id);
 
   // --- WebSocket: connect, CONNECT, SUBSCRIBE ---
@@ -370,7 +370,7 @@ Notes:
 
 ## Run the tests
 
-Full suite (589 tests, uses H2 automatically):
+Full suite (647 tests, uses H2 automatically):
 
 ```bash
 mvn test
@@ -416,7 +416,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, push messages, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (598 tests)
+- `src/test/java` — unit and integration tests (647 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `push/notifications.md` (push messages on phones), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)

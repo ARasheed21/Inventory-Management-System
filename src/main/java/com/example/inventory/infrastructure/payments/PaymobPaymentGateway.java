@@ -11,7 +11,10 @@ import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.ResourceAccessException;
@@ -28,12 +31,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 /** Paymob in Egypt, through its Intention API. Its answers can hold keys and customer data, so they are never logged. */
 class PaymobPaymentGateway implements PaymentGateway {
 
+    private static final Logger log = LoggerFactory.getLogger(PaymobPaymentGateway.class);
+
     static final String PROVIDER = "PAYMOB";
     /** Keeps our payments apart from those of other projects with the same Paymob account. */
     private static final String REFERENCE_PREFIX = "inv-";
     private static final String CURRENCY = "EGP";
     private static final String LAST_PAGE = "/api/acceptance/post_pay";
     private static final int LONGEST_NAME = 50;
+    private static final int TIMED_OUT = 408;
     /** Paymob wants a value for these, even when we have none. */
     private static final String UNKNOWN = "NA";
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
@@ -81,13 +87,8 @@ class PaymobPaymentGateway implements PaymentGateway {
 
     @Override
     public Optional<GatewayTransaction> findTransaction(String gatewayOrderId) {
-        Answer login = post("/api/auth/tokens", null, Map.of("api_key", settings.apiKey()));
-        String token = login.body().path("token").asText();
-        if (!login.isSuccess() || token.isBlank()) {
-            throw new PaymentUnavailableException("Paymob does not accept the API key: HTTP " + login.status());
-        }
         Answer answer = post("/api/ecommerce/orders/transaction_inquiry", null,
-                Map.of("auth_token", token, "order_id", gatewayOrderId));
+                Map.of("auth_token", logIn(), "order_id", gatewayOrderId));
         if (answer.status() == 404) {
             // Nobody tried to pay yet
             return Optional.empty();
@@ -97,6 +98,44 @@ class PaymobPaymentGateway implements PaymentGateway {
         }
         return PaymobTransactions.read(answer.body(), settings)
                 .filter(transaction -> transaction.gatewayOrderId().equals(gatewayOrderId));
+    }
+
+    @Override
+    public RefundLookup lookUpRefund(String transactionId) {
+        Answer answer = send(HttpMethod.GET, "/api/acceptance/transactions/" + transactionId, "Bearer " + logIn(),
+                null);
+        if (answer.status() == 404) {
+            return RefundLookup.UNKNOWN_TRANSACTION;
+        }
+        // Paymob's documentation shows it both with and without the wrapping of a callback
+        JsonNode transaction = answer.body().has("obj") ? answer.body().path("obj") : answer.body();
+        if (!answer.isSuccess() || !transactionId.equals(transaction.path("id").asText())) {
+            throw new PaymentUnavailableException("Paymob did not look up a transaction: HTTP " + answer.status());
+        }
+        return PaymobTransactions.isWhollyRefunded(transaction) ? RefundLookup.REFUNDED
+                : RefundLookup.NOT_REFUNDED;
+    }
+
+    @Override
+    public boolean refund(String transactionId, Money amount) {
+        Answer answer = post("/api/acceptance/void_refund/refund", "Token " + settings.secretKey(),
+                Map.of("transaction_id", Long.valueOf(transactionId), "amount_cents", amount.amount().movePointRight(2)
+                        .longValueExact()));
+        boolean refused = answer.status() >= 400 && answer.status() < 500 && answer.status() != TIMED_OUT
+                || answer.isSuccess() && PaymobTransactions.isDeclined(answer.body());
+        if (refused) {
+            log.warn("Paymob refused to refund transaction {}: HTTP {}", transactionId, answer.status());
+        }
+        return !refused;
+    }
+
+    private String logIn() {
+        Answer login = post("/api/auth/tokens", null, Map.of("api_key", settings.apiKey()));
+        String token = login.body().path("token").asText();
+        if (!login.isSuccess() || token.isBlank()) {
+            throw new PaymentUnavailableException("Paymob does not accept the API key: HTTP " + login.status());
+        }
+        return token;
     }
 
     private static long cents(Money amount) {
@@ -142,18 +181,23 @@ class PaymobPaymentGateway implements PaymentGateway {
     }
 
     private Answer post(String path, String authorization, Map<String, Object> body) {
+        return send(HttpMethod.POST, path, authorization, body);
+    }
+
+    private Answer send(HttpMethod method, String path, String authorization, Map<String, Object> body) {
         try {
-            // As bytes, so that the request says how long it is
-            byte[] content = json.writeValueAsBytes(body);
-            return http.post().uri(settings.baseUrl() + path)
+            RestClient.RequestBodySpec prepared = http.method(method).uri(settings.baseUrl() + path);
+            if (body != null) {
+                // As bytes, so that the request says how long it is
+                prepared.contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsBytes(body));
+            }
+            return prepared
                     .headers(headers -> {
                         if (authorization != null) {
                             headers.set(HttpHeaders.AUTHORIZATION, authorization);
                         }
                     })
-                    .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)
-                    .body(content)
                     .exchange((request, response) -> new Answer(response.getStatusCode().value(),
                             read(response.getBody().readAllBytes())));
         } catch (IOException | ResourceAccessException ex) {

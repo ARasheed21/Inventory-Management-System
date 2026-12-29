@@ -6,5 +6,5 @@ import jakarta.validation.constraints.NotNull;
 
 @Schema(name = "CheckoutRequest", description = "Payload used to order everything in the cart")
 public record CheckoutRequest(
-        @Schema(description = "Where to deliver the order") @NotNull(message = "shippingAddress is required") @Valid ShippingAddress shippingAddress) {
+        @Schema(description = "Where to deliver the order") @NotNull(message = "shippingAddress is required") @Valid ShippingAddressRequest shippingAddress) {
 }

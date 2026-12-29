@@ -22,7 +22,7 @@ spring:
     scheduling:
       pool:
         # One for each job, so that a slow push service does not delay the release of reservations
-        size: 4
+        size: 5
   servlet:
     multipart:
       # One product photo. The request is a little larger than the file in it

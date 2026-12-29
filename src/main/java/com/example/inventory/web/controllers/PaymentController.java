@@ -1,11 +1,13 @@
 package com.example.inventory.web.controllers;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -16,9 +18,12 @@ import com.example.inventory.application.commands.ConfirmPaymentCommand;
 import com.example.inventory.application.commands.StartPaymentCommand;
 import com.example.inventory.application.dto.PaymentSession;
 import com.example.inventory.application.handlers.ConfirmPaymentCommandHandler;
+import com.example.inventory.application.handlers.GetOrderPaymentsQueryHandler;
 import com.example.inventory.application.handlers.StartPaymentCommandHandler;
+import com.example.inventory.application.queries.GetOrderPaymentsQuery;
 import com.example.inventory.infrastructure.payments.PaymobCallbacks;
 import com.example.inventory.web.dto.ApiError;
+import com.example.inventory.web.dto.OrderPaymentResponse;
 import com.example.inventory.web.dto.PaymentSessionResponse;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -42,14 +47,17 @@ public class PaymentController {
 
     private final StartPaymentCommandHandler startPaymentCommandHandler;
     private final ConfirmPaymentCommandHandler confirmPaymentCommandHandler;
+    private final GetOrderPaymentsQueryHandler getOrderPaymentsQueryHandler;
     private final PaymobCallbacks paymobCallbacks;
     private final ObjectMapper objectMapper;
 
     public PaymentController(StartPaymentCommandHandler startPaymentCommandHandler,
-            ConfirmPaymentCommandHandler confirmPaymentCommandHandler, PaymobCallbacks paymobCallbacks,
+            ConfirmPaymentCommandHandler confirmPaymentCommandHandler,
+            GetOrderPaymentsQueryHandler getOrderPaymentsQueryHandler, PaymobCallbacks paymobCallbacks,
             ObjectMapper objectMapper) {
         this.startPaymentCommandHandler = startPaymentCommandHandler;
         this.confirmPaymentCommandHandler = confirmPaymentCommandHandler;
+        this.getOrderPaymentsQueryHandler = getOrderPaymentsQueryHandler;
         this.paymobCallbacks = paymobCallbacks;
         this.objectMapper = objectMapper;
     }
@@ -70,6 +78,16 @@ public class PaymentController {
                 .handle(new StartPaymentCommand(id, new Requester(authentication.getName(), admin)));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new PaymentSessionResponse(session.provider(), session.publicKey(), session.clientSecret()));
+    }
+
+    @GetMapping("/admin/orders/{id}/payments")
+    @Operation(summary = "List the payments of an order", description = "Every time that the customer started to pay, oldest first, with what happened and what became of refunds. Empty when nobody started to pay, or when payments are simulated.")
+    @ApiResponse(responseCode = "200", description = "Payments listed")
+    @ApiResponse(responseCode = "404", description = "No such order")
+    public List<OrderPaymentResponse> orderPayments(
+            @Parameter(description = "Unique order identifier") @PathVariable("id") String id) {
+        return getOrderPaymentsQueryHandler.handle(new GetOrderPaymentsQuery(id)).stream()
+                .map(OrderPaymentResponse::of).toList();
     }
 
     @PostMapping("/payments/paymob/callback")

@@ -92,4 +92,49 @@ public class JpaPaymentRepository implements PaymentRepository {
         return Optional.ofNullable(entityManager.find(PaymentTransactionJpaEntity.class, id))
                 .map(PaymentTransactionJpaEntity::toDomain);
     }
+
+    @Override
+    @Transactional
+    public Optional<PaymentTransaction> findTransactionForUpdate(String id) {
+        return entityManager
+                .createQuery("SELECT t FROM PaymentTransactionJpaEntity t WHERE t.id = :id",
+                        PaymentTransactionJpaEntity.class)
+                .setParameter("id", id)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultStream().findFirst().map(PaymentTransactionJpaEntity::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> findTransactionIdsToRefund(Instant now, int limit) {
+        return entityManager.createQuery(
+                "SELECT t.id FROM PaymentTransactionJpaEntity t WHERE t.nextRefundCheckAt <= :now"
+                        + " ORDER BY t.nextRefundCheckAt",
+                String.class)
+                .setParameter("now", now)
+                .setMaxResults(limit)
+                .getResultList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Payment> findByOrderId(String orderId) {
+        return entityManager.createQuery(
+                "SELECT p FROM PaymentJpaEntity p WHERE p.orderId = :orderId ORDER BY p.createdAt, p.id",
+                PaymentJpaEntity.class)
+                .setParameter("orderId", orderId)
+                .getResultStream().map(PaymentJpaEntity::toDomain).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PaymentTransaction> findTransactionsOfOrder(String orderId) {
+        return entityManager.createQuery(
+                "SELECT t FROM PaymentTransactionJpaEntity t WHERE t.paymentId IN"
+                        + " (SELECT p.id FROM PaymentJpaEntity p WHERE p.orderId = :orderId)"
+                        + " ORDER BY t.createdAt, t.id",
+                PaymentTransactionJpaEntity.class)
+                .setParameter("orderId", orderId)
+                .getResultStream().map(PaymentTransactionJpaEntity::toDomain).toList();
+    }
 }

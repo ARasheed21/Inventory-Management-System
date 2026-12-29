@@ -9,7 +9,7 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 
 - Spring Boot 3.5 / Java 21 modular monolith: `domain` → `application` → `infrastructure` → `web`
 - PostgreSQL (runtime, and tests on GitHub) / H2 (local tests); Flyway migrations; JWT auth; STOMP WebSocket; OpenAPI via springdoc
-- Current state: all 10 PRD gaps resolved, 598 green tests. Do not regress these.
+- Current state: all 10 PRD gaps resolved, 647 green tests. Do not regress these.
 - PRD user stories are the source of truth (`docs/prd.md`); compliance status in
   `docs/prd-compliance-gap-report.md`
 
@@ -46,6 +46,8 @@ for a reason. Deeper background lives in `docs/development-pitfalls.md` and
 - Real money: only `ConfirmPaymentCommandHandler` may make an order paid, with news that comes from the payment service
   itself (a signed callback, or an answer to our own question). Talk to it only through the port `PaymentGateway`, and
   never inside a transaction. Match on its own order id: our reference in a callback is not signed.
+- Refunds: only `RefundPaymentCommandHandler` asks for one. It saves `REQUESTED` before it asks, and asks again only after
+  a clear refusal. A refund whose result is unknown is looked up, never repeated.
 - Push messages on phones: write them with `PushMessages.add` in the transaction that changes the order; only
   `PushDeliveryJob` talks to Google. Describe every type in `contracts/push/notifications.md`, and never put names,
   products, prices or addresses in one.

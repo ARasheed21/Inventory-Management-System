@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.example.inventory.application.PaymentUnavailableException;
 import com.example.inventory.application.ports.PaymentGateway.PaymentRequest;
+import com.example.inventory.application.ports.PaymentGateway.RefundLookup;
 import com.example.inventory.application.ports.PaymentGateway.StartedPayment;
 import com.example.inventory.domain.valueobjects.Address;
 import com.example.inventory.domain.valueobjects.Money;
@@ -143,6 +144,71 @@ class PaymobPaymentGatewayTest {
         paymob.reset();
         paymob.loginStatus = status;
         assertThatThrownBy(() -> gateway.findTransaction("5")).isInstanceOf(PaymentUnavailableException.class);
+    }
+
+    // Refunds
+
+    @Test
+    void asksForTheWholeAmountBack() throws Exception {
+        assertThat(gateway.refund("655", Money.of("20.50", "EGP"))).isTrue();
+
+        FakePaymob.Request sent = paymob.requests.getFirst();
+        assertThat(sent.path()).isEqualTo("/api/acceptance/void_refund/refund");
+        assertThat(sent.authorization()).isEqualTo("Token the-secret-key");
+        assertThat(sent.body()).isEqualTo(json("{\"transaction_id\":655,\"amount_cents\":2050}"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = { "400; {\"detail\":\"x\"}", "403; ''", "404; <html>",
+            "200; {\"success\":false,\"pending\":false}", "201; {\"success\":false}" })
+    void aClearNoIsARefusal(int status, String answer) {
+        paymob.refundStatus = status;
+        paymob.refundAnswer = answer;
+
+        assertThat(gateway.refund("655", Money.of("20.00", "EGP"))).isFalse();
+    }
+
+    /** Asking again could give the money back twice. */
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = { "500; {}", "502; <html>", "408; {}", "200; ''", "200; {}",
+            "200; {\"success\":false,\"pending\":true}" })
+    void anUnclearAnswerIsNotARefusal(int status, String answer) {
+        paymob.refundStatus = status;
+        paymob.refundAnswer = answer;
+
+        assertThat(gateway.refund("655", Money.of("20.00", "EGP"))).isTrue();
+    }
+
+    @Test
+    void looksUpWhetherMoneyWasRefunded() {
+        assertThat(gateway.lookUpRefund("655")).isEqualTo(RefundLookup.NOT_REFUNDED);
+        paymob.refunded = true;
+        assertThat(gateway.lookUpRefund("655")).isEqualTo(RefundLookup.REFUNDED);
+        paymob.transactionStatus = 404;
+        assertThat(gateway.lookUpRefund("655")).isEqualTo(RefundLookup.UNKNOWN_TRANSACTION);
+
+        FakePaymob.Request sent = paymob.requests.getLast();
+        assertThat(sent.path()).isEqualTo("/api/acceptance/transactions/655");
+        assertThat(sent.authorization()).isEqualTo("Bearer the-token");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 401, 500 })
+    void withoutAnAnswerItIsUnknownWhetherMoneyWasRefunded(int status) {
+        paymob.transactionStatus = status;
+        assertThatThrownBy(() -> gateway.lookUpRefund("655")).isInstanceOf(PaymentUnavailableException.class);
+
+        paymob.reset();
+        paymob.loginStatus = status;
+        assertThatThrownBy(() -> gateway.lookUpRefund("655")).isInstanceOf(PaymentUnavailableException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = { "true; {\"is_refunded\":true}", "true; {\"is_voided\":true}", "false; {}",
+            "true; {\"is_refunded\":true,\"amount_cents\":2000,\"refunded_amount_cents\":2000}",
+            "false; {\"is_refunded\":true,\"amount_cents\":2000,\"refunded_amount_cents\":500}" })
+    void aPartOfTheMoneyIsNotARefund(boolean refunded, String transaction) throws Exception {
+        assertThat(PaymobTransactions.isWhollyRefunded(json(transaction))).isEqualTo(refunded);
     }
 
     private static PaymentRequest request(String amount, String currency, Address address) {

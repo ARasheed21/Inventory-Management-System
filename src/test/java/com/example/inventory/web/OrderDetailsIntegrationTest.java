@@ -11,10 +11,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
@@ -40,6 +42,9 @@ class OrderDetailsIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private String customer;
     private String warehouse;
@@ -85,12 +90,36 @@ class OrderDetailsIntegrationTest {
     }
 
     @Test
-    void stateAndPostalCodeAndRecipientAreOptional() throws Exception {
-        place("{\"street\":\"Tahrir 1\",\"city\":\"Cairo\",\"country\":\"EG\"}")
+    void stateAndPostalCodeAreOptional() throws Exception {
+        place("""
+                {"street":"Tahrir 1","city":"Cairo","country":"EG","recipientName":"Mona Ali","phone":"+201001234567"}""")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.shippingAddress.state").doesNotExist())
-                .andExpect(jsonPath("$.shippingAddress.phone").doesNotExist())
+                .andExpect(jsonPath("$.shippingAddress.postalCode").doesNotExist())
                 .andExpect(jsonPath("$.shippingAddress.city").value("Cairo"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "recipientName", "phone" })
+    void aNewOrderNeedsARecipient(String field) throws Exception {
+        ObjectNode address = (ObjectNode) objectMapper.readTree(ADDRESS);
+        address.remove(field);
+
+        place(address.toString()).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(field + " is required"));
+    }
+
+    /** Nobody was asked for a name and a phone number before. */
+    @Test
+    void anOlderOrderWithoutARecipientCanStillBeRead() throws Exception {
+        String id = json(place(ADDRESS)).get("id").asText();
+        jdbc.update("UPDATE orders SET shipping_recipient_name = NULL, shipping_phone = NULL WHERE external_id = ?",
+                id);
+
+        mockMvc.perform(get("/api/orders/" + id).header("Authorization", "Bearer " + customer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shippingAddress.recipientName").doesNotExist())
+                .andExpect(jsonPath("$.shippingAddress.phone").doesNotExist());
     }
 
     @Test
