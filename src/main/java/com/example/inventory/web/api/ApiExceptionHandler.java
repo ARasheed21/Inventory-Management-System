@@ -122,7 +122,7 @@ public class ApiExceptionHandler {
             HttpServletRequest request) {
         log.error("Could not start a payment: {}", ex.getMessage());
         return build(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable",
-                "The payment service does not answer. Nothing was paid, please try again", request);
+                "The payment service does not answer. No new payment was started, please try again", request);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

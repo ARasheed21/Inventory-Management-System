@@ -32,6 +32,7 @@ class PaymobPaymentGateway implements PaymentGateway {
     /** Keeps our payments apart from those of other projects with the same Paymob account. */
     private static final String REFERENCE_PREFIX = "inv-";
     private static final String CURRENCY = "EGP";
+    private static final String LAST_PAGE = "/api/acceptance/post_pay";
     private static final int LONGEST_NAME = 50;
     /** Paymob wants a value for these, even when we have none. */
     private static final String UNKNOWN = "NA";
@@ -66,6 +67,8 @@ class PaymobPaymentGateway implements PaymentGateway {
         intention.put("expiration", Math.max(1, Duration.between(Instant.now(), request.expiresAt()).toSeconds()));
         // Always sent, because the account's own address can belong to another project
         intention.put("notification_url", settings.callbackUrl());
+        // The checkout in the app closes and reports a result only when it sees this page
+        intention.put("redirection_url", settings.baseUrl() + LAST_PAGE);
 
         Answer answer = post("/v1/intention/", "Token " + settings.secretKey(), intention);
         String orderId = answer.body().path("intention_order_id").asText();

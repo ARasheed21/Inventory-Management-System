@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 import com.example.inventory.application.RetryingTransaction;
+import com.example.inventory.application.commands.CheckPaymentCommand;
 import com.example.inventory.application.commands.StartPaymentCommand;
 import com.example.inventory.application.dto.PaymentSession;
 import com.example.inventory.application.ports.CustomerEmails;
@@ -29,19 +30,26 @@ public class StartPaymentCommandHandler {
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentGateway gateway;
+    private final CheckPaymentCommandHandler check;
     private final CustomerEmails customerEmails;
     private final RetryingTransaction transaction;
 
     public StartPaymentCommandHandler(OrderRepository orderRepository, PaymentRepository paymentRepository,
-            PaymentGateway gateway, CustomerEmails customerEmails, RetryingTransaction transaction) {
+            PaymentGateway gateway, CheckPaymentCommandHandler check, CustomerEmails customerEmails,
+            RetryingTransaction transaction) {
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
         this.gateway = gateway;
+        this.check = check;
         this.customerEmails = customerEmails;
         this.transaction = transaction;
     }
 
     public PaymentSession handle(StartPaymentCommand command) {
+        ensurePayable(OrderAccess.load(orderRepository, command.orderId(), command.requester()));
+        // The customer can have paid before, without the news having reached us. Then this must not take money again
+        paymentRepository.findOpenIds(command.orderId())
+                .forEach(paymentId -> check.handle(new CheckPaymentCommand(paymentId)));
         Order order = OrderAccess.load(orderRepository, command.orderId(), command.requester());
         ensurePayable(order);
         String paymentId = UUID.randomUUID().toString();

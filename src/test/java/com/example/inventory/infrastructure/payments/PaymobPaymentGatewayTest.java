@@ -49,6 +49,9 @@ class PaymobPaymentGatewayTest {
         assertThat(sent.body().get("special_reference").asText()).isEqualTo("inv-p-1");
         assertThat(sent.body().get("notification_url").asText())
                 .isEqualTo("https://shop.example/api/payments/paymob/callback");
+        // The checkout in the app closes only when it sees this page
+        assertThat(sent.body().get("redirection_url").asText())
+                .isEqualTo(paymob.address() + "/api/acceptance/post_pay");
         assertThat(sent.body().get("expiration").asLong()).isBetween(280L, 300L);
         assertThat(sent.body().get("billing_data")).isEqualTo(json("""
                 {"first_name":"Mona","last_name":"Ali Hassan","phone_number":"+201001234567","email":"mona@example.com",
