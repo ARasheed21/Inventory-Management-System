@@ -12,8 +12,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 record PaymobSettings(URI baseUrl, String secretKey, String publicKey, String apiKey, String hmacSecret,
         String cardIntegrationId, String walletIntegrationId, String callbackUrl) {
 
+    private static final String WALLET = "PAYMOB_WALLET_INTEGRATION_ID";
+
     boolean isEmpty() {
-        return missing().size() == all().size();
+        return all().values().stream().allMatch(PaymobSettings::isBlank);
     }
 
     /** Checks everything at the start, because a mistake would otherwise show only when a customer pays. */
@@ -22,7 +24,7 @@ record PaymobSettings(URI baseUrl, String secretKey, String publicKey, String ap
             throw new IllegalStateException("Paymob needs all of its settings. Missing: "
                     + String.join(", ", missing()));
         }
-        if (!cardIntegrationId.matches("\\d{1,18}") || !walletIntegrationId.matches("\\d{1,18}")) {
+        if (!cardIntegrationId.matches("\\d{1,18}") || takesWallets() && !walletIntegrationId.matches("\\d{1,18}")) {
             throw new IllegalStateException("The integration ids of Paymob are numbers");
         }
         if (!callbackUrl.startsWith("https://")) {
@@ -31,12 +33,22 @@ record PaymobSettings(URI baseUrl, String secretKey, String publicKey, String ap
     }
 
     List<Long> integrationIds() {
-        return List.of(Long.valueOf(cardIntegrationId), Long.valueOf(walletIntegrationId));
+        Long card = Long.valueOf(cardIntegrationId);
+        return takesWallets() ? List.of(card, Long.valueOf(walletIntegrationId)) : List.of(card);
+    }
+
+    /** Without the id of a wallet method, customers can pay by card only. */
+    private boolean takesWallets() {
+        return !isBlank(walletIntegrationId);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private List<String> missing() {
         return all().entrySet().stream()
-                .filter(setting -> setting.getValue() == null || setting.getValue().isBlank())
+                .filter(setting -> isBlank(setting.getValue()) && !WALLET.equals(setting.getKey()))
                 .map(Map.Entry::getKey)
                 .toList();
     }
@@ -48,7 +60,7 @@ record PaymobSettings(URI baseUrl, String secretKey, String publicKey, String ap
         settings.put("PAYMOB_API_KEY", apiKey);
         settings.put("PAYMOB_HMAC_SECRET", hmacSecret);
         settings.put("PAYMOB_CARD_INTEGRATION_ID", cardIntegrationId);
-        settings.put("PAYMOB_WALLET_INTEGRATION_ID", walletIntegrationId);
+        settings.put(WALLET, walletIntegrationId);
         settings.put("PAYMOB_CALLBACK_URL", callbackUrl);
         return settings;
     }

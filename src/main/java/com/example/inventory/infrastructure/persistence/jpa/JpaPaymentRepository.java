@@ -68,6 +68,18 @@ public class JpaPaymentRepository implements PaymentRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<String> findOpenIds(String orderId) {
+        return entityManager.createQuery(
+                "SELECT p.id FROM PaymentJpaEntity p WHERE p.orderId = :orderId AND p.status = :started"
+                        + " ORDER BY p.createdAt",
+                String.class)
+                .setParameter("orderId", orderId)
+                .setParameter("started", Payment.Status.STARTED)
+                .getResultList();
+    }
+
+    @Override
     @Transactional
     public void saveTransaction(PaymentTransaction transaction) {
         entityManager.merge(new PaymentTransactionJpaEntity(transaction));

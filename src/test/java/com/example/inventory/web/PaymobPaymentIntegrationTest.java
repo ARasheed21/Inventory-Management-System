@@ -171,7 +171,7 @@ class PaymobPaymentIntegrationTest {
         PAYMOB.startStatus = 500;
 
         startPayment(order).andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Nothing was paid")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("No new payment")));
         assertThat(count("payments")).isZero();
 
         PAYMOB.reset();
@@ -199,6 +199,46 @@ class PaymobPaymentIntegrationTest {
         startPayment(order).andExpect(status().isOk());
 
         assertThat(connections).hasValue(0);
+    }
+
+    /** The customer can close the checkout after paying, before any news has arrived. */
+    @Test
+    void anOrderThatIsAlreadyPaidAtPaymobIsNotPaidAgain() throws Exception {
+        String order = placeOrder();
+        ObjectNode transaction = payment(order);
+        PAYMOB.reset();
+        PAYMOB.lookupStatus = 200;
+        PAYMOB.lookupAnswer = transaction.toString();
+
+        startPayment(order).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.clientSecret").doesNotExist());
+
+        assertThat(statusOf(order)).isEqualTo("PAID");
+        assertStock(8, 0);
+        assertThat(count("payments")).isEqualTo(1);
+        assertThat(PAYMOB.requests).noneMatch(request -> request.path().equals("/v1/intention/"));
+    }
+
+    @Test
+    void afterACheckoutClosedWithoutPayingTheCustomerCanStartAgain() throws Exception {
+        String order = placeOrder();
+        payment(order);
+
+        startPayment(order).andExpect(status().isOk());
+
+        assertThat(lookups()).isEqualTo(1);
+        assertThat(count("payments WHERE status = 'STARTED'")).isEqualTo(2);
+    }
+
+    @Test
+    void whileTheLastPaymentIsUnknownNoOtherOneStarts() throws Exception {
+        String order = placeOrder();
+        payment(order);
+        PAYMOB.lookupStatus = 500;
+
+        startPayment(order).andExpect(status().isServiceUnavailable());
+
+        assertThat(count("payments")).isEqualTo(1);
     }
 
     // Callbacks

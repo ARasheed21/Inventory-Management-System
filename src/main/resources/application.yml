@@ -69,7 +69,7 @@ jwt:
 
 payments:
   paymob:
-    # All of these, or none on a development machine. Test and live differ only in the keys and the ids
+    # All of these (the wallet id is optional), or none on a development machine. Test and live differ only in the keys and the ids
     base-url: ${PAYMOB_BASE_URL:https://accept.paymob.com}
     secret-key: ${PAYMOB_SECRET_KEY:}
     public-key: ${PAYMOB_PUBLIC_KEY:}

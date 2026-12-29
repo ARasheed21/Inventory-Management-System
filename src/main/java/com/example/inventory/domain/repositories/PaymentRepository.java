@@ -22,6 +22,9 @@ public interface PaymentRepository {
     /** Started payments whose next check is due, the longest waiting first. */
     List<String> findIdsToCheck(Instant now, int limit);
 
+    /** Payments of an order that were started and have no result yet, the oldest first. */
+    List<String> findOpenIds(String orderId);
+
     void saveTransaction(PaymentTransaction transaction);
 
     Optional<PaymentTransaction> findTransaction(String id);

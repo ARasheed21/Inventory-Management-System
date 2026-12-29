@@ -59,7 +59,7 @@ public class PaymentController {
     @ApiResponse(responseCode = "200", description = "Payment started")
     @ApiResponse(responseCode = "404", description = "No such order for this user")
     @ApiResponse(responseCode = "409", description = "The order is not pending, its reservation expired, its currency cannot be paid, or its address has no recipientName or phone. The message says which")
-    @ApiResponse(responseCode = "503", description = "The payment service does not answer. Nothing was paid, and the request can be sent again",
+    @ApiResponse(responseCode = "503", description = "The payment service does not answer. No new payment was started, and the request can be sent again",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiError.class)))
     public ResponseEntity<PaymentSessionResponse> startPayment(
             @Parameter(description = "Unique order identifier") @PathVariable("id") String id,
