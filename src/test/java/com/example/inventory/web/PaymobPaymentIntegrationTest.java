@@ -603,6 +603,21 @@ class PaymobPaymentIntegrationTest {
         assertThat(count("payment_transactions WHERE next_refund_check_at > CURRENT_TIMESTAMP")).isEqualTo(1);
     }
 
+    /** As after a change from test keys to live ones. Nobody would ever hear of it if it were only tried again. */
+    @Test
+    void aTransactionThatPaymobDoesNotKnowIsNotRefundedAndGetsStuck() throws Exception {
+        String transaction = latePayment();
+        PAYMOB.transactionStatus = 404;
+
+        for (int i = 0; i < 50; i++) {
+            refundJob.refundWhatPaidForNothing();
+            makeRefundsDue();
+        }
+
+        assertThat(refundStatusOf(transaction)).isEqualTo("STUCK");
+        assertThat(refunds()).isZero();
+    }
+
     /** As with two servers, or a job that overlaps with itself. */
     @Test
     void manyJobsAtOnceRefundOnce() throws Exception {

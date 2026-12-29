@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.example.inventory.application.PaymentUnavailableException;
 import com.example.inventory.application.ports.PaymentGateway.PaymentRequest;
+import com.example.inventory.application.ports.PaymentGateway.RefundLookup;
 import com.example.inventory.application.ports.PaymentGateway.StartedPayment;
 import com.example.inventory.domain.valueobjects.Address;
 import com.example.inventory.domain.valueobjects.Money;
@@ -180,9 +181,11 @@ class PaymobPaymentGatewayTest {
 
     @Test
     void looksUpWhetherMoneyWasRefunded() {
-        assertThat(gateway.isRefunded("655")).isFalse();
+        assertThat(gateway.lookUpRefund("655")).isEqualTo(RefundLookup.NOT_REFUNDED);
         paymob.refunded = true;
-        assertThat(gateway.isRefunded("655")).isTrue();
+        assertThat(gateway.lookUpRefund("655")).isEqualTo(RefundLookup.REFUNDED);
+        paymob.transactionStatus = 404;
+        assertThat(gateway.lookUpRefund("655")).isEqualTo(RefundLookup.UNKNOWN_TRANSACTION);
 
         FakePaymob.Request sent = paymob.requests.getLast();
         assertThat(sent.path()).isEqualTo("/api/acceptance/transactions/655");
@@ -190,14 +193,14 @@ class PaymobPaymentGatewayTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = { 401, 404, 500 })
+    @ValueSource(ints = { 401, 500 })
     void withoutAnAnswerItIsUnknownWhetherMoneyWasRefunded(int status) {
         paymob.transactionStatus = status;
-        assertThatThrownBy(() -> gateway.isRefunded("655")).isInstanceOf(PaymentUnavailableException.class);
+        assertThatThrownBy(() -> gateway.lookUpRefund("655")).isInstanceOf(PaymentUnavailableException.class);
 
         paymob.reset();
         paymob.loginStatus = status;
-        assertThatThrownBy(() -> gateway.isRefunded("655")).isInstanceOf(PaymentUnavailableException.class);
+        assertThatThrownBy(() -> gateway.lookUpRefund("655")).isInstanceOf(PaymentUnavailableException.class);
     }
 
     @ParameterizedTest

@@ -101,15 +101,19 @@ class PaymobPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public boolean isRefunded(String transactionId) {
+    public RefundLookup lookUpRefund(String transactionId) {
         Answer answer = send(HttpMethod.GET, "/api/acceptance/transactions/" + transactionId, "Bearer " + logIn(),
                 null);
+        if (answer.status() == 404) {
+            return RefundLookup.UNKNOWN_TRANSACTION;
+        }
         // Paymob's documentation shows it both with and without the wrapping of a callback
         JsonNode transaction = answer.body().has("obj") ? answer.body().path("obj") : answer.body();
         if (!answer.isSuccess() || !transactionId.equals(transaction.path("id").asText())) {
             throw new PaymentUnavailableException("Paymob did not look up a transaction: HTTP " + answer.status());
         }
-        return PaymobTransactions.isWhollyRefunded(transaction);
+        return PaymobTransactions.isWhollyRefunded(transaction) ? RefundLookup.REFUNDED
+                : RefundLookup.NOT_REFUNDED;
     }
 
     @Override

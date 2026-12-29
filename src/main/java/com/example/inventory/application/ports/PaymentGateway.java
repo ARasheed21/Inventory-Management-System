@@ -21,17 +21,24 @@ public interface PaymentGateway {
     /** The latest finished try to pay, if there was any. */
     Optional<GatewayTransaction> findTransaction(String gatewayOrderId);
 
-    /** Whether the whole amount of this transaction went back to the customer. */
-    boolean isRefunded(String transactionId);
+    RefundLookup lookUpRefund(String transactionId);
 
     /**
      * Asks for the whole amount of a transaction to go back to the customer. Never ask twice when it is unknown what
      * became of the first time.
      *
      * @return false when it was clearly refused, so that nothing moved. True only means that it was accepted, see
-     *         {@link #isRefunded}
+     *         {@link #lookUpRefund}
      */
     boolean refund(String transactionId, Money amount);
+
+    enum RefundLookup {
+        /** The whole amount went back to the customer. */
+        REFUNDED,
+        NOT_REFUNDED,
+        /** For example because it was made with the keys of another account. */
+        UNKNOWN_TRANSACTION
+    }
 
     /**
      * @param reference our own id for this payment

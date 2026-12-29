@@ -11,6 +11,7 @@ import com.example.inventory.application.PaymentUnavailableException;
 import com.example.inventory.application.RetryingTransaction;
 import com.example.inventory.application.commands.RefundPaymentCommand;
 import com.example.inventory.application.ports.PaymentGateway;
+import com.example.inventory.application.ports.PaymentGateway.RefundLookup;
 import com.example.inventory.domain.repositories.PaymentRepository;
 import com.example.inventory.domain.valueobjects.PaymentTransaction;
 import com.example.inventory.domain.valueobjects.PaymentTransaction.RefundStatus;
@@ -41,19 +42,20 @@ public class RefundPaymentCommandHandler {
         if (!paid.isRefundOpen()) {
             return;
         }
-        if (isRefunded(id)) {
+        RefundLookup found = lookUp(id);
+        if (found == RefundLookup.REFUNDED) {
             change(id, PaymentTransaction::refunded);
             log.info("Transaction {} of payment {} was refunded", id, paid.paymentId());
-        } else if (paid.refundStatus() != RefundStatus.DUE) {
+        } else if (found == RefundLookup.UNKNOWN_TRANSACTION || paid.refundStatus() != RefundStatus.DUE) {
             change(id, known -> known.refundNotSeen(Instant.now()));
         } else if (claim(id) && !gateway.refund(id, paid.amount())) {
             change(id, known -> known.refundRefused(Instant.now()));
         }
     }
 
-    private boolean isRefunded(String id) {
+    private RefundLookup lookUp(String id) {
         try {
-            return gateway.isRefunded(id);
+            return gateway.lookUpRefund(id);
         } catch (PaymentUnavailableException ex) {
             change(id, known -> known.refundCheckPostponed(Instant.now()));
             throw ex;

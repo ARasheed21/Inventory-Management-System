@@ -26,7 +26,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public boolean isRefunded(String transactionId) {
+    public RefundLookup lookUpRefund(String transactionId) {
         throw new IllegalStateException("Simulated payments move no money");
     }
 
