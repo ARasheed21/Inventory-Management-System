@@ -29,7 +29,7 @@ class DomainRulesTest {
 
     private static final Money PRICE = Money.of("10.00", "USD");
     private static final SKU SOME_SKU = SKU.of("SKU-1");
-    private static final Address HOME = new Address("Main Street 1", "Springfield", null, null, "US");
+    private static final Address HOME = new Address("Main Street 1", "Springfield", null, null, "US", null, null);
     private static final List<OrderItem> ITEMS = List.of(new OrderItem("p-1", "Product", 1, PRICE, SOME_SKU));
     private static final Instant NOW = Instant.parse("2026-01-01T10:00:00Z");
 
@@ -40,9 +40,9 @@ class DomainRulesTest {
                 refused("Currency must be provided", () -> new Money("1.00", null)),
                 refused("Currency must be provided", () -> new Money(BigDecimal.ONE, " ")),
                 refused("SKU is required", () -> SKU.of(" ")),
-                refused("Street is required", () -> new Address("", "Springfield", null, null, "US")),
-                refused("City is required", () -> new Address("Main Street 1", null, null, null, "US")),
-                refused("Country is required", () -> new Address("Main Street 1", "Springfield", null, null, " ")),
+                refused("Street is required", () -> new Address("", "Springfield", null, null, "US", null, null)),
+                refused("City is required", () -> new Address("Main Street 1", null, null, null, "US", null, null)),
+                refused("Country is required", () -> new Address("Main Street 1", "Springfield", null, null, " ", null, null)),
                 refused("Product id is required", () -> new OrderItem(" ", "Product", 1, PRICE, SOME_SKU)),
                 refused("Product name is required", () -> new OrderItem("p-1", " ", 1, PRICE, SOME_SKU)),
                 refused("Quantity must be positive", () -> new OrderItem("p-1", "Product", 0, PRICE, SOME_SKU)),

@@ -60,12 +60,12 @@ public class OrderMapper {
 
     private static Address toAddress(ShippingAddress address) {
         return new Address(address.street(), address.city(), address.state(), address.postalCode(),
-                address.country());
+                address.country(), address.recipientName(), address.phone());
     }
 
     private static ShippingAddress toWebAddress(Address address) {
         return new ShippingAddress(address.street(), address.city(), address.state(), address.postalCode(),
-                address.country());
+                address.country(), address.recipientName(), address.phone());
     }
 
     private long reservationSecondsRemaining(String status, java.time.Instant reservedUntil) {

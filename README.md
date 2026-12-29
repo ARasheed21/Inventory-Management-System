@@ -10,6 +10,7 @@ A Spring Boot 3 backend for an e-commerce inventory platform: product catalog, c
 - **Product photos** — up to 5 per product, in display order; the first one is the cover. Every product response lists them under `images` with a small (480 px) and a large (1,200 px) address. Admins add (`POST /api/inventory/products/{id}/images`, form field `file`, JPEG or PNG up to 10 MB and 25 megapixels), order (`PUT .../images/order`) and delete them (`DELETE .../images/{imageId}`), for example in Swagger UI. The files (`GET /api/images/{imageId}/{size}`) need no login and can be cached for a year. Uploads are turned upright and lose hidden data such as the place. The server works on one picture at a time and needs up to 400 MB of memory for the largest ones, so give Java at least 768 MB (`-Xmx768m`).
 - **Shopping cart** — CRUD under `/api/cart`, scoped to the authenticated customer. `POST /api/cart/checkout` orders the whole cart and empties it in one step, or changes nothing. Sending it again after a lost reply cannot order twice.
 - **Orders** — place orders with a delivery address, pay, cancel, query status/history. Placing reserves the units, paying takes them out of stock, and cancelling or timing out gives them back. Ordering more than is available returns `409`, and concurrent orders cannot oversell. Customers can only see and act on their own orders; server derives ownership from the JWT. Responses show the address and the items as they were when the order was placed. `GET /api/orders` returns pages (`page`, `size`), newest first. `GET /api/orders/{id}/timeline` lists every status an order has had and when, for its owner and admins.
+- **Payments** — `POST /api/orders/{id}/payment-session` starts a payment at [Paymob](https://paymob.com) (cards and mobile wallets, EGP) and returns the keys that open its checkout in the app. The order becomes PAID only when Paymob confirms it: with a signed message to `POST /api/payments/paymob/callback`, or, if that never arrives, when a job asks Paymob. Forged, repeated, late or wrong-amount messages cannot make an order paid. While a payment is in progress, the units stay reserved for up to 3 more minutes. Without keys, development machines simulate payments. **Refunds are not automatic yet**: money that arrives too late or twice is saved with `refund_status = 'DUE'` and logged as an error.
 - **Warehouse fulfillment** — `POST /api/orders/{id}/ship` and `POST /api/orders/{id}/deliver` (WAREHOUSE/ADMIN only) drive orders through PAID → SHIPPED → DELIVERED; invalid transitions return `409`. `GET /api/fulfillment/orders` returns pages of the PAID and SHIPPED orders, oldest first; DELIVERED orders need `status=DELIVERED`. `GET /api/fulfillment/orders/{id}` opens one of them; orders that were never paid return `404`.
 - **Reservation UX** — every order response carries a server-computed `reservationSecondsRemaining`; expired reservations cancel automatically and push `RESERVATION_EXPIRED` to the owner's WebSocket queue. Paying past the reservation window fails with `409` and pushes `PAYMENT_FAILED`.
 - **Audit history** — admin-only change history with who, when, and the values before and after: `GET /api/admin/audit/products/{id}` (in pages, newest first) and `GET /api/admin/audit/orders/{id}` (oldest first).
@@ -197,6 +198,8 @@ Invoke-RestMethod "http://localhost:8081/api/orders/$($order.id)" -Headers @{Aut
 Admins may pass any `customerId` to `GET /api/orders` and use the notify endpoints:
 `POST /api/orders/{id}/notify-user/{username}` (ADMIN-only) pushes a message to that user's `/user/queue/orders` STOMP queue.
 
+`POST /orders/{id}/payment` works only while payments are simulated. With keys for Paymob it returns `409`, and the app pays through `payment-session` instead. That needs prices in `EGP`, and `recipientName` and `phone` in the `shippingAddress`.
+
 ### 5. Warehouse fulfillment (as warehouse or admin)
 
 After payment, warehouse staff move the order through the fulfillment pipeline:
@@ -367,7 +370,7 @@ Notes:
 
 ## Run the tests
 
-Full suite (477 tests, uses H2 automatically):
+Full suite (589 tests, uses H2 automatically):
 
 ```bash
 mvn test
@@ -398,6 +401,10 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 | `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` | empty | First admin account, created outside the development profiles while no admin exists |
 | `jwt.use-rs256` | `false` | Switch to RS256 with PEM keys (`docs/frontend-req/rs256.md`) |
 | `FCM_SERVICE_ACCOUNT` | empty | Path of the key file of a Google service account that may only send messages (role `roles/firebasecloudmessaging.admin`). Keep the file out of the repository. Empty: push messages are only logged. A file that cannot be used stops the start |
+| `PAYMOB_SECRET_KEY` / `PAYMOB_PUBLIC_KEY` / `PAYMOB_API_KEY` / `PAYMOB_HMAC_SECRET` | empty | Keys from Paymob's dashboard. **Startup fails without them unless the `dev`, `local` or `test` profile is active (and `prod` is not)**, and always when only some of the Paymob settings are there |
+| `PAYMOB_CARD_INTEGRATION_ID` / `PAYMOB_WALLET_INTEGRATION_ID` | empty | The two payment methods, both in EGP. Test ids go with test keys |
+| `PAYMOB_CALLBACK_URL` | empty | `https://<server>/api/payments/paymob/callback`. On a PC, Paymob cannot reach it: use `https://localhost/api/payments/paymob/callback`, and the job confirms payments after a minute or so |
+| `PAYMOB_BASE_URL` | `https://accept.paymob.com` | Paymob's address for Egypt |
 | `cors.allowed-origins` | comma-separated list | Allowed browser origins |
 | `jwt.access-token-expiration-seconds` / `jwt.refresh-token-expiration-seconds` | `900` / `604800` | Token lifetimes |
 | `spring.servlet.multipart.max-file-size` | `10MB` | Largest product photo. The database keeps the smaller copies, not the upload |
@@ -409,7 +416,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, push messages, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (470 tests)
+- `src/test/java` — unit and integration tests (589 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `push/notifications.md` (push messages on phones), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)

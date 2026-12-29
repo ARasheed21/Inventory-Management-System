@@ -10,7 +10,7 @@ import com.example.inventory.domain.valueobjects.OrderItem;
 /** Orders for tests that do not care where they are delivered. */
 public final class TestOrders {
 
-    public static final Address ADDRESS = new Address("Tahrir 1", "Cairo", null, null, "EG");
+    public static final Address ADDRESS = new Address("Tahrir 1", "Cairo", null, null, "EG", null, null);
 
     /** The same address as part of a request. */
     public static final String ADDRESS_JSON = "\"shippingAddress\":{\"street\":\"Tahrir 1\",\"city\":\"Cairo\","

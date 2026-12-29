@@ -21,6 +21,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.inventory.domain.entities.Order;
+import com.example.inventory.domain.entities.Payment;
 import com.example.inventory.domain.repositories.OrderRepository;
 import com.example.inventory.domain.valueobjects.OrderStatus;
 
@@ -116,10 +117,14 @@ public class JpaOrderRepository implements OrderRepository {
     public List<String> findExpiredPendingOrderIds(Instant now) {
         return entityManager.createQuery(
                 "SELECT o.externalId FROM OrderJpaEntity o "
-                        + "WHERE o.status = :pendingStatus AND o.reservedUntil < :now ORDER BY o.reservedUntil",
+                        + "WHERE o.status = :pendingStatus AND o.reservedUntil < :now "
+                        + "AND (o.reservedUntil < :endOfExtraTime OR NOT EXISTS (SELECT p.id FROM PaymentJpaEntity p "
+                        + "WHERE p.orderId = o.externalId AND p.status = :started)) ORDER BY o.reservedUntil",
                 String.class)
                 .setParameter("pendingStatus", OrderStatus.PENDING.name())
                 .setParameter("now", now)
+                .setParameter("endOfExtraTime", now.minus(Payment.EXTRA_TIME))
+                .setParameter("started", Payment.Status.STARTED)
                 .getResultList();
     }
 

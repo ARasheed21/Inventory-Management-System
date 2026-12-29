@@ -1,6 +1,8 @@
 package com.example.inventory.domain.valueobjects;
 
-public record Address(String street, String city, String state, String postalCode, String country) {
+/** The recipient's name and phone are missing on orders from before they were asked for. */
+public record Address(String street, String city, String state, String postalCode, String country,
+        String recipientName, String phone) {
 
     public Address {
         if (street == null || street.isBlank()) {

@@ -21,6 +21,7 @@ public interface OrderRepository {
     /** One page of orders; a null customer id means all customers. */
     SearchResult search(String customerId, Set<OrderStatus> statuses, SortOrder sortOrder, int page, int size);
 
+    /** Orders with a payment in progress get {@link com.example.inventory.domain.entities.Payment#EXTRA_TIME} more. */
     List<String> findExpiredPendingOrderIds(Instant now);
 
     void delete(String id);

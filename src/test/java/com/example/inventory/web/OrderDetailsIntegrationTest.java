@@ -32,7 +32,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 class OrderDetailsIntegrationTest {
 
     private static final String ADDRESS = """
-            {"street":"Tahrir 1","city":"Cairo","state":"Cairo Governorate","postalCode":"11511","country":"EG"}""";
+            {"street":"Tahrir 1","city":"Cairo","state":"Cairo Governorate","postalCode":"11511","country":"EG",
+            "recipientName":"Mona Ali","phone":"+201001234567"}""";
 
     @Autowired
     private MockMvc mockMvc;
@@ -84,10 +85,11 @@ class OrderDetailsIntegrationTest {
     }
 
     @Test
-    void stateAndPostalCodeAreOptional() throws Exception {
+    void stateAndPostalCodeAndRecipientAreOptional() throws Exception {
         place("{\"street\":\"Tahrir 1\",\"city\":\"Cairo\",\"country\":\"EG\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.shippingAddress.state").doesNotExist())
+                .andExpect(jsonPath("$.shippingAddress.phone").doesNotExist())
                 .andExpect(jsonPath("$.shippingAddress.city").value("Cairo"));
     }
 
@@ -98,13 +100,14 @@ class OrderDetailsIntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "street,''", "city,' '", "country,''", "country,Egypt", "country,eg" })
+    @CsvSource({ "street,''", "city,' '", "country,''", "country,Egypt", "country,eg",
+            "recipientName,' '", "phone,''", "phone,12345", "phone,call me", "phone,+2010012345678901" })
     void anAddressWithAnInvalidFieldIsRefused(String field, String value) throws Exception {
         assertRefused(field, value);
     }
 
     @ParameterizedTest
-    @CsvSource({ "street", "city", "state", "postalCode" })
+    @CsvSource({ "street", "city", "state", "postalCode", "recipientName" })
     void anAddressThatDoesNotFitTheDatabaseIsRefused(String field) throws Exception {
         assertRefused(field, "x".repeat(256));
         assertRefused(field, "Cairo\u0000");

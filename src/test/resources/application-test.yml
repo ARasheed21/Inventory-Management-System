@@ -18,5 +18,7 @@ inventory:
     initial-delay: 86400000
   payment-reminder:
     initial-delay: 86400000
+  payment-check:
+    initial-delay: 86400000
   push-delivery:
     initial-delay: 86400000

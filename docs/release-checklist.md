@@ -25,6 +25,7 @@ Maintainer-facing gates for publishing a release. Every item must be checked bef
 - [ ] First admin created through `BOOTSTRAP_ADMIN_*`, and no `system` or demo account left in the database
 - [ ] `JWT_SECRET` default is safe for the target profile (startup guard refuses the default
       outside dev/local/test — verify the guard test passes: `JwtSecretGuardTest`)
+- [ ] `PAYMOB_*` settings are present, and live keys are used only once refunds are automatic
 - [ ] New properties are documented in README and `.env.example` if applicable
 - [ ] New endpoints have explicit authorization rules (URL rule or `@PreAuthorize`) with tests
 

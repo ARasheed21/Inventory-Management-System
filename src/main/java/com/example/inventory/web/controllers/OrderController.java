@@ -177,9 +177,9 @@ public class OrderController {
     }
 
     @PostMapping("/orders/{id}/payment")
-    @Operation(summary = "Process payment for an order", description = "Transitions a pending order to a paid state and takes its units out of stock.")
+    @Operation(summary = "Pay for an order without money", description = "For development only: marks a pending order as paid and takes its units out of stock. A server that takes real payments refuses it with 409; use /orders/{id}/payment-session there.")
     @ApiResponse(responseCode = "200", description = "Payment processed")
-    @ApiResponse(responseCode = "409", description = "The reservation expired, the order is not pending, or the payment kept colliding with other changes and can be sent again. The message says which",
+    @ApiResponse(responseCode = "409", description = "The server takes real payments, the reservation expired, the order is not pending, or the payment kept colliding with other changes and can be sent again. The message says which",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = com.example.inventory.web.dto.ApiError.class)))
     @ApiResponse(responseCode = "404", description = "No such order for this user",

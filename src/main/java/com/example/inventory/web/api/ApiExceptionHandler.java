@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import com.example.inventory.application.PaymentUnavailableException;
 import com.example.inventory.application.ResourceNotFoundException;
 
 @RestControllerAdvice
@@ -114,6 +115,14 @@ public class ApiExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleNotFound(ResourceNotFoundException ex,
             HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, "Not found", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(PaymentUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handlePaymentUnavailable(PaymentUnavailableException ex,
+            HttpServletRequest request) {
+        log.error("Could not start a payment: {}", ex.getMessage());
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable",
+                "The payment service does not answer. Nothing was paid, please try again", request);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

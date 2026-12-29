@@ -37,6 +37,14 @@ All notable changes to this project will be documented in this file.
 - Audit history records the signed-in user instead of always `system`. Nobody can register as `system`.
 - The first admin on a real server is created from `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`.
 
+### Payments
+- `POST /orders/{id}/payment-session` starts a payment at Paymob, with cards and mobile wallets in EGP. An order becomes paid only when Paymob confirms it, with a signed message or when a job asks.
+- `POST /orders/{id}/payment` is for development only. A server with keys for Paymob refuses it with 409.
+- A payment in progress keeps the units reserved for up to 3 more minutes.
+- Money that arrives for a cancelled order, twice, or in the wrong amount does not pay the order. It is saved with `refund_status = 'DUE'` and logged as an error. It has to be refunded in Paymob's dashboard until refunds are automatic, so do not use live keys yet.
+- Delivery addresses can have `recipientName` and `phone`. Both are needed to pay through Paymob. The database is upgraded at startup (`V8`).
+- A request no longer keeps a database connection between its queries (`open-in-view` is off).
+
 ### Stock
 - Orders now move stock: placing reserves units, paying takes them out of stock, cancelling or timing out gives them back. Concurrent orders cannot oversell.
 - An order, its stock and its messages succeed or fail together. A change that collides with another one is repeated, and ends in 409 if it keeps colliding.
@@ -97,6 +105,7 @@ All notable changes to this project will be documented in this file.
 - Every 4xx answer is described as `ApiError`, and `GET /auth/me` as `UserProfileResponse`. The data itself is unchanged, except that the 429 of the login now has the `timestamp` that every other error has.
 
 ### Breaking for clients
+- Starting without a development profile needs the `PAYMOB_*` settings.
 - `GET /admin/audit/products/{id}` returns `{content, total, page, size}` with the newest change first, 20 by default, instead of a list with the oldest first.
 - `POST /orders` needs `shippingAddress` with `street`, `city` and a two-letter `country`.
 - `GET /orders` and `GET /fulfillment/orders` return `{content, total, page, size}` instead of a list, 20 orders by default. An unknown `status` is 400.

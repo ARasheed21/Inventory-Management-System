@@ -11,6 +11,7 @@ import org.hibernate.envers.query.AuditEntity;
 import org.hibernate.envers.query.AuditQuery;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -74,6 +75,7 @@ public class AuditHistoryController {
 
     @GetMapping("/products/{id}")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
     @Operation(summary = "Product change history", description = "One page of the changes of a product, newest first. Every order that reserves, buys or releases units adds one.")
     @ApiResponse(responseCode = "200", description = "Audit history returned")
     @ApiResponse(responseCode = "404", description = "No such product",
@@ -104,6 +106,7 @@ public class AuditHistoryController {
 
     @GetMapping("/orders/{id}")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
     @Operation(summary = "Order change history", description = "Every change of an order, oldest first.")
     @ApiResponse(responseCode = "200", description = "Audit history returned")
     @ApiResponse(responseCode = "404", description = "No such order",
