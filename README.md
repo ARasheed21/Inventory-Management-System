@@ -402,7 +402,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 | `jwt.use-rs256` | `false` | Switch to RS256 with PEM keys (`docs/frontend-req/rs256.md`) |
 | `FCM_SERVICE_ACCOUNT` | empty | Path of the key file of a Google service account that may only send messages (role `roles/firebasecloudmessaging.admin`). Keep the file out of the repository. Empty: push messages are only logged. A file that cannot be used stops the start |
 | `PAYMOB_SECRET_KEY` / `PAYMOB_PUBLIC_KEY` / `PAYMOB_API_KEY` / `PAYMOB_HMAC_SECRET` | empty | Keys from Paymob's dashboard. **Startup fails without them unless the `dev`, `local` or `test` profile is active (and `prod` is not)**, and always when only some of the Paymob settings are there |
-| `PAYMOB_CARD_INTEGRATION_ID` / `PAYMOB_WALLET_INTEGRATION_ID` | empty | The two payment methods, both in EGP. Test ids go with test keys |
+| `PAYMOB_CARD_INTEGRATION_ID` / `PAYMOB_WALLET_INTEGRATION_ID` | empty | The payment methods, in EGP. Without the wallet id, customers can pay by card only. Test ids go with test keys |
 | `PAYMOB_CALLBACK_URL` | empty | `https://<server>/api/payments/paymob/callback`. On a PC, Paymob cannot reach it: use `https://localhost/api/payments/paymob/callback`, and the job confirms payments after a minute or so |
 | `PAYMOB_BASE_URL` | `https://accept.paymob.com` | Paymob's address for Egypt |
 | `cors.allowed-origins` | comma-separated list | Allowed browser origins |
@@ -416,7 +416,7 @@ Key properties (see `src/main/resources/application.yml` and `.env.example`):
 - `src/main/java/com/example/inventory/application` — commands, queries, handlers (use cases), ports (e.g., `PaymentFailureNotifier`)
 - `src/main/java/com/example/inventory/infrastructure` — JPA persistence with Envers auditing, security (JWT, rate limiting, secret guard), WebSocket, push messages, scheduled jobs
 - `src/main/java/com/example/inventory/web` — REST controllers, DTOs, exception handling
-- `src/test/java` — unit and integration tests (592 tests)
+- `src/test/java` — unit and integration tests (598 tests)
 - `contracts/` — **git submodule** shared with the frontend repo: `api/openapi.yaml` (OpenAPI 3 contract — regenerate via `mvn test -Dtest=OpenApiContractExportTest` after any API change, then commit inside the submodule and bump the pointer), `ws/asyncapi-ws.md` (WebSocket/STOMP destinations, auth, push payloads), `push/notifications.md` (push messages on phones), `prd/frontend-prd.md` (frontend product requirements)
 - `docs/prd-compliance-gap-report.md` — PRD compliance status; all identified gaps are resolved
 - `AGENTS.md` — binding rules for AI agents/humans implementing features here (workflow, architecture, contract-first, testing conventions)

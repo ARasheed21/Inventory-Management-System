@@ -49,8 +49,21 @@ class PaymentConfigTest {
                         .hasMessageContaining("PAYMOB_HMAC_SECRET").hasMessageNotContaining("PAYMOB_API_KEY"));
     }
 
+    @Test
+    void walletsAreOptional() {
+        runner.withPropertyValues(ALL)
+                .withPropertyValues("spring.profiles.active=prod", "payments.paymob.wallet-integration-id=")
+                .run(context -> assertThat(context.getBean(PaymentGateway.class).takesRealPayments()).isTrue());
+    }
+
+    @Test
+    void aWalletAloneIsNotEnough() {
+        runner.withPropertyValues("spring.profiles.active=dev", "payments.paymob.wallet-integration-id=2")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = { "card-integration-id=card", "callback-url=http://shop.example/callback" })
+    @ValueSource(strings = { "card-integration-id=card", "wallet-integration-id=wallet", "callback-url=http://shop.example/callback" })
     void aSettingThatCannotWorkStopsTheStart(String setting) {
         runner.withPropertyValues(ALL)
                 .withPropertyValues("spring.profiles.active=dev", "payments.paymob." + setting)

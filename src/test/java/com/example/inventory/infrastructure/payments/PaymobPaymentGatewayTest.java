@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.example.inventory.application.PaymentUnavailableException;
@@ -56,6 +57,16 @@ class PaymobPaymentGatewayTest {
         assertThat(sent.body().get("billing_data")).isEqualTo(json("""
                 {"first_name":"Mona","last_name":"Ali Hassan","phone_number":"+201001234567","email":"mona@example.com",
                  "street":"Tahrir 1","city":"Cairo","state":"NA","country":"EGY"}"""));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = { "", " " })
+    void withoutAWalletOnlyCardsAreOffered(String wallet) throws Exception {
+        new PaymobPaymentGateway(new PaymobSettings(URI.create(paymob.address()), "sk", "pk", "ak", "hs", "111",
+                wallet, "https://shop.example/api/payments/paymob/callback")).start(request("20.00", "EGP", HOME));
+
+        assertThat(paymob.requests.getFirst().body().get("payment_methods")).isEqualTo(json("[111]"));
     }
 
     @ParameterizedTest
