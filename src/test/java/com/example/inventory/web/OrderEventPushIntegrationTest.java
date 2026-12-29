@@ -99,7 +99,7 @@ class OrderEventPushIntegrationTest {
     void nothingIsPushedWhenTheChangeIsRolledBack() {
         Order order = Order.create("customer",
                 List.of(new OrderItem("LAMP", "Product", 1, Money.of("10.00", "USD"), SKU.of("LAMP"))),
-                new com.example.inventory.domain.valueobjects.Address("Street", "City", "State", "00000", "US"));
+                new com.example.inventory.domain.valueobjects.Address("Street", "City", "State", "00000", "US", null, null));
         order.pay();
 
         assertThrows(IllegalArgumentException.class, () -> transaction.execute(() -> {

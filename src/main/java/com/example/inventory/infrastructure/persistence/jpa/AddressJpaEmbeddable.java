@@ -23,6 +23,12 @@ public class AddressJpaEmbeddable {
     @Column(name = "shipping_country", nullable = false)
     private String country;
 
+    @Column(name = "shipping_recipient_name")
+    private String recipientName;
+
+    @Column(name = "shipping_phone")
+    private String phone;
+
     protected AddressJpaEmbeddable() {
     }
 
@@ -32,9 +38,11 @@ public class AddressJpaEmbeddable {
         this.state = address.state();
         this.postalCode = address.postalCode();
         this.country = address.country();
+        this.recipientName = address.recipientName();
+        this.phone = address.phone();
     }
 
     public Address toDomain() {
-        return new Address(street, city, state, postalCode, country);
+        return new Address(street, city, state, postalCode, country, recipientName, phone);
     }
 }
