@@ -3,6 +3,7 @@ package com.example.inventory.infrastructure.payments;
 import java.util.Optional;
 
 import com.example.inventory.application.ports.PaymentGateway;
+import com.example.inventory.domain.valueobjects.Money;
 
 /** For development machines without keys. Orders are then paid with POST /orders/{id}/payment. */
 public class SimulatedPaymentGateway implements PaymentGateway {
@@ -22,5 +23,15 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     @Override
     public Optional<GatewayTransaction> findTransaction(String gatewayOrderId) {
         return Optional.empty();
+    }
+
+    @Override
+    public boolean isRefunded(String transactionId) {
+        throw new IllegalStateException("Simulated payments move no money");
+    }
+
+    @Override
+    public boolean refund(String transactionId, Money amount) {
+        throw new IllegalStateException("Simulated payments move no money");
     }
 }

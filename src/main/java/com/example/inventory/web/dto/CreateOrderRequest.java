@@ -14,5 +14,5 @@ public record CreateOrderRequest(
 
         @Schema(description = "Order items to reserve") @NotEmpty(message = "items must contain at least one item") @Valid List<CreateOrderItemRequest> items,
 
-        @Schema(description = "Where to deliver the order") @NotNull(message = "shippingAddress is required") @Valid ShippingAddress shippingAddress) {
+        @Schema(description = "Where to deliver the order") @NotNull(message = "shippingAddress is required") @Valid ShippingAddressRequest shippingAddress) {
 }

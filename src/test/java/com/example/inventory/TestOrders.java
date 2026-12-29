@@ -14,7 +14,7 @@ public final class TestOrders {
 
     /** The same address as part of a request. */
     public static final String ADDRESS_JSON = "\"shippingAddress\":{\"street\":\"Tahrir 1\",\"city\":\"Cairo\","
-            + "\"country\":\"EG\"}";
+            + "\"country\":\"EG\",\"recipientName\":\"Mona Ali\",\"phone\":\"+201001234567\"}";
 
     private TestOrders() {
     }

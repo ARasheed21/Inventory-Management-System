@@ -15,6 +15,7 @@ import com.example.inventory.web.dto.OrderListResponse;
 import com.example.inventory.web.dto.OrderResponse;
 import com.example.inventory.web.dto.OrderTimelineEntryResponse;
 import com.example.inventory.web.dto.ShippingAddress;
+import com.example.inventory.web.dto.ShippingAddressRequest;
 
 @Component
 public class OrderMapper {
@@ -58,7 +59,7 @@ public class OrderMapper {
         return new OrderTimelineEntryResponse(entry.status().name(), entry.at());
     }
 
-    private static Address toAddress(ShippingAddress address) {
+    private static Address toAddress(ShippingAddressRequest address) {
         return new Address(address.street(), address.city(), address.state(), address.postalCode(),
                 address.country(), address.recipientName(), address.phone());
     }

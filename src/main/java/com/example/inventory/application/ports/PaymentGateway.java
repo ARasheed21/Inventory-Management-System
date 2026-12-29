@@ -21,6 +21,18 @@ public interface PaymentGateway {
     /** The latest finished try to pay, if there was any. */
     Optional<GatewayTransaction> findTransaction(String gatewayOrderId);
 
+    /** Whether the whole amount of this transaction went back to the customer. */
+    boolean isRefunded(String transactionId);
+
+    /**
+     * Asks for the whole amount of a transaction to go back to the customer. Never ask twice when it is unknown what
+     * became of the first time.
+     *
+     * @return false when it was clearly refused, so that nothing moved. True only means that it was accepted, see
+     *         {@link #isRefunded}
+     */
+    boolean refund(String transactionId, Money amount);
+
     /**
      * @param reference our own id for this payment
      * @param expiresAt when the customer should no longer be able to pay

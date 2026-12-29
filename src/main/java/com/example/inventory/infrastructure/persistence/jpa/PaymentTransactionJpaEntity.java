@@ -37,6 +37,12 @@ public class PaymentTransactionJpaEntity {
     @Column(name = "refund_status", nullable = false, columnDefinition = "varchar(255)")
     private PaymentTransaction.RefundStatus refundStatus;
 
+    @Column(name = "refund_checks", nullable = false)
+    private int refundChecks;
+
+    @Column(name = "next_refund_check_at")
+    private Instant nextRefundCheckAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -50,10 +56,13 @@ public class PaymentTransactionJpaEntity {
         this.amount = transaction.amount().amount();
         this.currency = transaction.amount().currency();
         this.refundStatus = transaction.refundStatus();
+        this.refundChecks = transaction.refundChecks();
+        this.nextRefundCheckAt = transaction.nextRefundCheckAt();
         this.createdAt = transaction.createdAt();
     }
 
     PaymentTransaction toDomain() {
-        return new PaymentTransaction(id, paymentId, succeeded, new Money(amount, currency), refundStatus, createdAt);
+        return new PaymentTransaction(id, paymentId, succeeded, new Money(amount, currency), refundStatus,
+                refundChecks, nextRefundCheckAt, createdAt);
     }
 }

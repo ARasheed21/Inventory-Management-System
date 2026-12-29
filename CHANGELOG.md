@@ -41,8 +41,10 @@ All notable changes to this project will be documented in this file.
 - `POST /orders/{id}/payment-session` starts a payment at Paymob, with cards and mobile wallets in EGP. An order becomes paid only when Paymob confirms it, with a signed message or when a job asks.
 - `POST /orders/{id}/payment` is for development only. A server with keys for Paymob refuses it with 409.
 - A payment in progress keeps the units reserved for up to 3 more minutes.
-- Money that arrives for a cancelled order, twice, or in the wrong amount does not pay the order. It is saved with `refund_status = 'DUE'` and logged as an error. It has to be refunded in Paymob's dashboard until refunds are automatic, so do not use live keys yet.
-- Delivery addresses can have `recipientName` and `phone`. Both are needed to pay through Paymob. The database is upgraded at startup (`V8`).
+- Money that arrives for a cancelled order, twice, or in the wrong amount does not pay the order. It is refunded automatically.
+- A refund is requested once and then looked up at Paymob until it is confirmed. It is requested again only after a clear refusal. What does not work for a day is logged as an error and becomes `STUCK`: refund it in Paymob's dashboard, and the server notices it within a day. The database is upgraded at startup (`V9`), and refunds that were due before are made then.
+- `GET /admin/orders/{id}/payments` shows admins every payment of an order, with its refunds.
+- **Breaking:** new orders need `recipientName` and `phone` in the `shippingAddress`. The contract describes it as `ShippingAddressRequest`. Responses keep `ShippingAddress`, where both are missing for older orders. The database is upgraded at startup (`V8`).
 - A request no longer keeps a database connection between its queries (`open-in-view` is off).
 
 ### Stock

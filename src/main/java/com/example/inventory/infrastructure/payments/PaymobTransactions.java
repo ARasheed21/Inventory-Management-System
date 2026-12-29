@@ -37,6 +37,19 @@ final class PaymobTransactions {
                 settings.integrationIds().contains(transaction.path("integration_id").asLong())));
     }
 
+    /** A void takes back a payment of the same day. Paymob also calls a transaction refunded when only a part was. */
+    static boolean isWhollyRefunded(JsonNode transaction) {
+        JsonNode back = transaction.path("refunded_amount_cents");
+        return isTrue(transaction, "is_voided") || isTrue(transaction, "is_refunded")
+                && (!back.isNumber() || back.asLong() >= transaction.path("amount_cents").asLong());
+    }
+
+    /** Only when Paymob says so. A missing field says nothing. */
+    static boolean isDeclined(JsonNode transaction) {
+        JsonNode success = transaction.path("success");
+        return success.isBoolean() && !success.asBoolean() && !isTrue(transaction, "pending");
+    }
+
     private static boolean isTrue(JsonNode transaction, String field) {
         return transaction.path(field).asBoolean();
     }
